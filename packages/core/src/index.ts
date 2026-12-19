@@ -23,6 +23,7 @@ export {
   type MetricCategoryId
 } from './diagnosis.js';
 export {
+  createAgentSkillReport,
   createDeterministicSnapshotReport,
   type DiagnosisReport,
   type DiagnosisReportSummary,

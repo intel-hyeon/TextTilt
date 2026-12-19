@@ -3,11 +3,14 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Bot,
+  Check,
   FileCheck2,
   FolderOpen,
+  Pencil,
   RefreshCw,
   Save,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import type {
   AnalysisResult,
@@ -17,6 +20,8 @@ import type {
   SkillFinding
 } from '@texttilt/core';
 import { SectionRefText } from './SectionRefText.js';
+
+type ReportSourceType = 'agent_skill' | 'deterministic_snapshot';
 
 interface ReportViewerProps {
   currentText: string;
@@ -58,15 +63,37 @@ export function ReportViewer({
     null
   );
   const [loadingList, setLoadingList] = useState(false);
+
+  // 리포트 작성 상태 (유형 선택 + 이름 설정)
+  const [draftType, setDraftType] = useState<ReportSourceType>('agent_skill');
+  const [draftTitle, setDraftTitle] = useState<string>(currentTitle);
+  const [isCustomDraftTitle, setIsCustomDraftTitle] = useState(false);
+  const [draftDiagnosisNote, setDraftDiagnosisNote] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // 저장된 리포트 이름 수정 상태
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+  const [renaming, setRenaming] = useState(false);
+
+  // 삭제 상태
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
+  // 사용자가 이름을 직접 고치지 않았다면 활성 문서 제목에 맞춰 자동 갱신
+  useEffect(() => {
+    if (!isCustomDraftTitle) {
+      setDraftTitle(currentTitle);
+    }
+  }, [currentTitle, isCustomDraftTitle]);
+
   const loadReportDetail = useCallback(async (reportId: string) => {
     setErrorMsg(null);
+    setIsRenaming(false);
     try {
       const res = await fetch(`/api/reports/${encodeURIComponent(reportId)}`, {
         cache: 'no-store'
@@ -74,6 +101,7 @@ export function ReportViewer({
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const detail = (await res.json()) as DiagnosisReport;
       setSelectedReport(detail);
+      setRenameValue(detail.title);
     } catch {
       setErrorMsg('리포트 상세 내용을 불러오지 못했습니다.');
     }
@@ -92,6 +120,7 @@ export function ReportViewer({
         if (data.reports.length === 0) {
           setSelectedReport(null);
           setConfirmDeleteAll(false);
+          setIsRenaming(false);
           return;
         }
 
@@ -119,8 +148,15 @@ export function ReportViewer({
     void fetchReports();
   }, [fetchReports]);
 
-  const handleSaveSnapshot = async () => {
+  const handleSaveReport = async () => {
     if (!currentText.trim() || !currentAnalysis) return;
+    const resolvedTitle =
+      draftTitle.trim() ||
+      currentTitle ||
+      (draftType === 'agent_skill'
+        ? 'Agent Skill 구조 진단 리포트'
+        : '결정론적 분석 스냅샷');
+
     setSaving(true);
     setErrorMsg(null);
     setStatusNotice(null);
@@ -130,22 +166,78 @@ export function ReportViewer({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: currentTitle || '직접 입력 분석 스냅샷',
+          title: resolvedTitle,
           sourceDocumentId: currentSourceDocId,
-          sourceType: 'deterministic_snapshot',
+          sourceType: draftType,
           sourceText: currentText,
           preset: currentPreset,
-          sensitivity: currentSensitivity
+          sensitivity: currentSensitivity,
+          overallDiagnosis:
+            draftType === 'agent_skill' && draftDiagnosisNote.trim()
+              ? draftDiagnosisNote.trim()
+              : undefined
         })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const saved = (await res.json()) as DiagnosisReport;
-      setStatusNotice(`리포트 "${saved.reportId}"가 저장되었습니다.`);
+      const typeLabel =
+        saved.sourceType === 'agent_skill'
+          ? 'Agent Skill 진단'
+          : '결정론적 스냅샷';
+      setStatusNotice(`[${typeLabel}] "${saved.title}" 리포트가 저장되었습니다.`);
+      setDraftDiagnosisNote('');
+      setIsCustomDraftTitle(false);
       await fetchReports(saved.reportId);
     } catch {
       setErrorMsg('현재 분석 리포트를 저장하지 못했습니다.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleStartRename = () => {
+    if (!selectedReport) return;
+    setRenameValue(selectedReport.title);
+    setIsRenaming(true);
+    setErrorMsg(null);
+  };
+
+  const handleSubmitRename = async () => {
+    if (!selectedReport) return;
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      setErrorMsg('리포트 이름을 비워둘 수 없습니다.');
+      return;
+    }
+
+    setRenaming(true);
+    setErrorMsg(null);
+    setStatusNotice(null);
+    try {
+      const res = await fetch(
+        `/api/reports/${encodeURIComponent(selectedReport.reportId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: trimmed })
+        }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const updated = (await res.json()) as DiagnosisReport;
+      setSelectedReport(updated);
+      setReports((prev) =>
+        prev.map((item) =>
+          item.reportId === updated.reportId
+            ? { ...item, title: updated.title }
+            : item
+        )
+      );
+      setIsRenaming(false);
+      setStatusNotice(`리포트 이름이 "${updated.title}"(으)로 수정되었습니다.`);
+    } catch {
+      setErrorMsg('리포트 이름을 수정하지 못했습니다.');
+    } finally {
+      setRenaming(false);
     }
   };
 
@@ -162,6 +254,7 @@ export function ReportViewer({
       setStatusNotice(`리포트 "${title}"이(가) 삭제되었습니다.`);
       if (selectedReport?.reportId === reportId) {
         setSelectedReport(null);
+        setIsRenaming(false);
       }
       await fetchReports();
     } catch {
@@ -181,6 +274,7 @@ export function ReportViewer({
       const data = (await res.json()) as { deletedCount: number };
       setConfirmDeleteAll(false);
       setSelectedReport(null);
+      setIsRenaming(false);
       setReports([]);
       setStatusNotice(`저장된 리포트 ${data.deletedCount}건을 모두 삭제했습니다.`);
     } catch {
@@ -192,17 +286,78 @@ export function ReportViewer({
 
   return (
     <div className="report-viewer">
-      <div className="report-actions-bar">
-        <button
-          type="button"
-          className="btn-primary-navy"
-          onClick={() => void handleSaveSnapshot()}
-          disabled={saving || !currentText.trim() || !currentAnalysis}
-        >
-          <Save size={15} />
-          {saving ? '저장 중...' : '현재 분석 리포트 저장'}
-        </button>
+      {/* 리포트 작성 폼: 유형 선택 + 이름 설정 */}
+      <div className="report-composer">
+        <div className="report-composer-row">
+          <div
+            className="report-type-toggle"
+            role="group"
+            aria-label="작성할 리포트 유형 선택"
+          >
+            <button
+              type="button"
+              className={`report-type-btn ${draftType === 'agent_skill' ? 'active' : ''}`}
+              onClick={() => setDraftType('agent_skill')}
+            >
+              <Bot size={15} />
+              Agent Skill 진단
+            </button>
+            <button
+              type="button"
+              className={`report-type-btn ${draftType === 'deterministic_snapshot' ? 'active' : ''}`}
+              onClick={() => setDraftType('deterministic_snapshot')}
+            >
+              <FileCheck2 size={15} />
+              결정론적 스냅샷
+            </button>
+          </div>
+        </div>
 
+        <div className="report-name-row">
+          <label htmlFor="report-title-input" className="sr-only">
+            리포트 이름
+          </label>
+          <input
+            id="report-title-input"
+            type="text"
+            className="report-title-input"
+            value={draftTitle}
+            onChange={(e) => {
+              setDraftTitle(e.target.value);
+              setIsCustomDraftTitle(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void handleSaveReport();
+              }
+            }}
+            placeholder="저장할 리포트 이름을 입력하세요"
+          />
+          <button
+            type="button"
+            className="btn-primary-navy"
+            onClick={() => void handleSaveReport()}
+            disabled={saving || !currentText.trim() || !currentAnalysis}
+          >
+            <Save size={15} />
+            {saving ? '작성 중...' : '리포트 작성'}
+          </button>
+        </div>
+
+        {draftType === 'agent_skill' && (
+          <input
+            type="text"
+            className="report-note-input"
+            value={draftDiagnosisNote}
+            onChange={(e) => setDraftDiagnosisNote(e.target.value)}
+            placeholder="종합 진단 요약 메모 (비워두면 texttilt-diagnose Skill 스키마로 자동 생성)"
+          />
+        )}
+      </div>
+
+      {/* 목록 관리 액션 바 */}
+      <div className="report-actions-bar">
         <button
           type="button"
           className="btn-clear"
@@ -228,7 +383,11 @@ export function ReportViewer({
       </div>
 
       {confirmDeleteAll && (
-        <div className="delete-confirm-banner" role="alertdialog" aria-label="리포트 전체 삭제 경고">
+        <div
+          className="delete-confirm-banner"
+          role="alertdialog"
+          aria-label="리포트 전체 삭제 경고"
+        >
           <div className="delete-confirm-text">
             <AlertTriangle size={18} color="#e11d48" />
             <div>
@@ -267,9 +426,9 @@ export function ReportViewer({
         <div className="placeholder-box">
           <strong>저장된 리포트가 아직 없습니다</strong>
           <span>
-            위 버튼으로 현재 분석 스냅샷을 저장하거나, MCP 서버의{' '}
-            <code>save_diagnosis_report</code> 도구로 Agent Skill 진단 결과를
-            저장하면 이곳에 표시됩니다.
+            위 작성 패널에서 유형과 이름을 지정해 리포트를 저장하거나, MCP
+            서버의 <code>save_diagnosis_report</code> 도구로 저장하면 이곳에
+            표시됩니다.
           </span>
         </div>
       ) : (
@@ -346,7 +505,7 @@ export function ReportViewer({
           {selectedReport && (
             <div className="report-detail">
               <div className="report-detail-header">
-                <div>
+                <div className="report-detail-title-col">
                   <div className="report-detail-badges">
                     <span
                       className={`report-source-badge ${
@@ -360,7 +519,60 @@ export function ReportViewer({
                         : '결정론적 스냅샷'}
                     </span>
                   </div>
-                  <h3 className="report-detail-title">{selectedReport.title}</h3>
+
+                  {isRenaming ? (
+                    <div className="rename-inline-form">
+                      <input
+                        type="text"
+                        className="rename-input"
+                        value={renameValue}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSubmitRename();
+                          } else if (e.key === 'Escape') {
+                            setIsRenaming(false);
+                          }
+                        }}
+                        aria-label="새 리포트 이름"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        className="btn-primary-navy btn-compact"
+                        onClick={() => void handleSubmitRename()}
+                        disabled={renaming}
+                      >
+                        <Check size={14} />
+                        저장
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-clear btn-compact"
+                        onClick={() => setIsRenaming(false)}
+                        disabled={renaming}
+                      >
+                        <X size={14} />
+                        취소
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="report-title-display-row">
+                      <h3 className="report-detail-title">
+                        {selectedReport.title}
+                      </h3>
+                      <button
+                        type="button"
+                        className="btn-rename-inline"
+                        onClick={handleStartRename}
+                        title="리포트 이름 수정"
+                      >
+                        <Pencil size={13} />
+                        이름 수정
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <button

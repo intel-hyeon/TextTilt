@@ -51,7 +51,7 @@ flowchart TD
 
 ### 워크스페이스 구성
 - `packages/core`: 결정론적 구간/문장 분리, 한국어 조사 정규화, 4대 기울기 지표 계산, 프리셋/민감도 스케일링, 규칙 기반 진단, 경로 안전 로컬 파일 스토리지(`@texttilt/core/node-storage`)
-- `packages/server`: 로컬 PC 임시 API 서버 (`GET /api/health`, `POST /api/analyze`, `GET /api/documents`, `GET /api/documents/:id`, `GET/POST/DELETE /api/reports`, `GET/DELETE /api/reports/:reportId`)
+- `packages/server`: 로컬 PC 임시 API 서버 (`GET /api/health`, `POST /api/analyze`, `GET /api/documents`, `GET /api/documents/:id`, `GET/POST/DELETE /api/reports`, `GET/PATCH/DELETE /api/reports/:reportId`)
 - `packages/mcp`: 표준 MCP 서버 (6개 도구: `list_local_documents`, `read_local_document`, `analyze_document`, `save_diagnosis_report`, `list_diagnosis_reports`, `read_diagnosis_report`)
 - `packages/web`: 모바일 퍼스트(390px 3-탭) → 데스크톱 단일 세로 집중형(`960px`) 확장 웹 앱
 
@@ -133,11 +133,11 @@ npm test       # Vitest 단위 테스트 + HTTP API 통합 테스트 + MCP 통�
 npm run build  # 4개 패키지 TypeScript 타입체크 + Vite 프로덕션 번들 검증
 ```
 
-### 테스트 결과 요약 (총 3개 테스트 스위트 · 17개 테스트 통과)
+### 테스트 결과 요약 (총 3개 테스트 스위트 · 18개 테스트 통과)
 | 테스트 파일 | 범위 | 항목 수 | 주요 검증 내용 |
 | --- | --- | --- | --- |
 | `packages/core/src/__tests__/analyzer.test.ts` | 단위 테스트 | 10건 | 한/영 혼합·버전/숫자 보호 분리, 빈 입력·단일 구간 경계값, 동일 입력 5회 100% 재현성, 샘플 3종 편중·반복·단조로움 탐지, 프리셋/민감도 임계치, 규칙 기반 진단 생성 |
-| `packages/server/src/__tests__/server.integration.test.ts` | API 통합 테스트 | 5건 | `/api/health`, `/api/analyze` 결정론적 일치, `/api/documents` 읽기 및 경로 이탈(`../`) 400 차단, `/api/reports` 저장·목록·상세 조회·개별 삭제·전체 삭제 |
+| `packages/server/src/__tests__/server.integration.test.ts` | API 통합 테스트 | 6건 | `/api/health`, `/api/analyze` 결정론적 일치, `/api/documents` 읽기 및 경로 이탈(`../`) 400 차단, `/api/reports` 유형별(`agent_skill`/`deterministic_snapshot`) 저장·이름 수정(`PATCH`)·개별 삭제·전체 삭제 |
 | `packages/mcp/src/__tests__/mcp.integration.test.ts` | MCP 통합 테스트 | 2건 | 6개 MCP 도구 등록 검증, `list_local_documents` → `read_local_document` → `analyze_document` → `save_diagnosis_report` → `list/read_diagnosis_reports` E2E 흐름 및 `@texttilt/core` 결과 100% 일치 |
 
 ---

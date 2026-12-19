@@ -233,6 +233,27 @@ export function createLocalStorage(dataDir: string) {
     return normalizedReport;
   }
 
+  async function renameReport(
+    reportId: string,
+    nextTitle: string
+  ): Promise<DiagnosisReport | null> {
+    const trimmedTitle = nextTitle.trim();
+    if (!trimmedTitle) {
+      throw new Error('INVALID_TITLE');
+    }
+
+    const existing = await readReport(reportId);
+    if (!existing) {
+      return null;
+    }
+
+    const updated: DiagnosisReport = {
+      ...existing,
+      title: trimmedTitle
+    };
+    return saveReport(updated);
+  }
+
   async function deleteReport(reportId: string): Promise<boolean> {
     await ensureDirs();
     const safeId = assertSafeIdentifier(reportId);
@@ -274,6 +295,7 @@ export function createLocalStorage(dataDir: string) {
     listReports,
     readReport,
     saveReport,
+    renameReport,
     deleteReport,
     deleteAllReports
   };

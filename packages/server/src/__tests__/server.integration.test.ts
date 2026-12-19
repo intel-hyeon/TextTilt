@@ -181,4 +181,46 @@ describe('@texttilt/server HTTP API integration (4-1, 4-5)', () => {
     const emptyList = (await emptyListRes.json()) as { reports: unknown[] };
     expect(emptyList.reports).toHaveLength(0);
   });
+
+  it('creates agent_skill or deterministic_snapshot reports with custom names and renames via PATCH', async () => {
+    const skillRes = await fetch(`${baseUrl}/api/reports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reportId: 'custom-skill-report',
+        title: '초기 스킬 리포트 이름',
+        sourceType: 'agent_skill',
+        sourceText: SAMPLE_DOCUMENTS[0].content,
+        preset: 'proposal'
+      })
+    });
+    expect(skillRes.status).toBe(201);
+    const skillJson = (await skillRes.json()) as {
+      sourceType: string;
+      title: string;
+      findings: unknown[];
+    };
+    expect(skillJson.sourceType).toBe('agent_skill');
+    expect(skillJson.title).toBe('초기 스킬 리포트 이름');
+    expect(skillJson.findings.length).toBeGreaterThanOrEqual(2);
+
+    const renameRes = await fetch(`${baseUrl}/api/reports/custom-skill-report`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '수정된 최종 리포트 이름' })
+    });
+    expect(renameRes.status).toBe(200);
+    const renamed = (await renameRes.json()) as { title: string };
+    expect(renamed.title).toBe('수정된 최종 리포트 이름');
+
+    const blankRenameRes = await fetch(
+      `${baseUrl}/api/reports/custom-skill-report`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: '   ' })
+      }
+    );
+    expect(blankRenameRes.status).toBe(400);
+  });
 });

@@ -7,6 +7,7 @@ import express from 'express';
 import {
   PRESET_DEFINITIONS,
   analyzeText,
+  createAgentSkillReport,
   createDeterministicSnapshotReport,
   type DiagnosisReport,
   type HealthResponse,
@@ -193,31 +194,25 @@ export function createApp(port: number, customDataDir?: string) {
       );
 
       let report: DiagnosisReport;
-      if (
-        body.sourceType === 'agent_skill' &&
-        typeof body.overallDiagnosis === 'string' &&
-        Array.isArray(body.findings)
-      ) {
-        report = {
+      if (body.sourceType === 'agent_skill') {
+        report = createAgentSkillReport({
           reportId,
           title,
           sourceDocumentId,
-          sourceType: 'agent_skill',
-          createdAt: new Date().toISOString(),
-          preset,
-          sensitivity,
           sourceText: body.sourceText,
           analysis,
-          overallDiagnosis: body.overallDiagnosis,
-          findings: body.findings as SkillFinding[],
-          preserveConstraint: {
-            rewriteEntireDocument: false,
-            note:
-              typeof body.preserveNote === 'string' && body.preserveNote.trim()
-                ? body.preserveNote.trim()
-                : '원문 전체 대필 금지 준수 (Agent Skill 구조 진단 전용)'
-          }
-        };
+          customOverallDiagnosis:
+            typeof body.overallDiagnosis === 'string'
+              ? body.overallDiagnosis
+              : undefined,
+          customFindings: Array.isArray(body.findings)
+            ? (body.findings as SkillFinding[])
+            : undefined,
+          preserveNote:
+            typeof body.preserveNote === 'string'
+              ? body.preserveNote
+              : undefined
+        });
       } else {
         report = createDeterministicSnapshotReport({
           reportId,
@@ -234,6 +229,38 @@ export function createApp(port: number, customDataDir?: string) {
       res.status(500).json({
         error: 'STORAGE_ERROR',
         message: (error as Error).message
+      });
+    }
+  });
+
+  app.patch('/api/reports/:reportId', async (req, res) => {
+    try {
+      const body = req.body as { title?: unknown };
+      if (typeof body?.title !== 'string' || !body.title.trim()) {
+        res.status(400).json({
+          error: 'INVALID_TITLE',
+          message: '수정할 리포트 이름(title)이 필요합니다.'
+        });
+        return;
+      }
+
+      const updated = await storage.renameReport(
+        req.params.reportId,
+        body.title
+      );
+      if (!updated) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: '이름을 수정할 리포트를 찾을 수 없습니다.'
+        });
+        return;
+      }
+      res.json(updated);
+    } catch (error) {
+      const msg = (error as Error).message;
+      res.status(msg === 'INVALID_ID' || msg === 'INVALID_TITLE' ? 400 : 500).json({
+        error: msg,
+        message: '리포트 이름을 수정하지 못했습니다.'
       });
     }
   });
