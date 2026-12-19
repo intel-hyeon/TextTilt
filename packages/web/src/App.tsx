@@ -67,11 +67,9 @@ function sensitivityLabel(value: number): string {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>('input');
-  const [selectedSampleId, setSelectedSampleId] = useState<string | null>(
-    SAMPLE_DOCUMENTS[0].id
-  );
-  const [text, setText] = useState<string>(SAMPLE_DOCUMENTS[0].content);
-  const [preset, setPreset] = useState<PresetId>(SAMPLE_DOCUMENTS[0].preset);
+  const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
+  const [text, setText] = useState<string>('');
+  const [preset, setPreset] = useState<PresetId>('proposal');
   const [sensitivity, setSensitivity] = useState<number>(50);
 
   const [serverStatus, setServerStatus] = useState<ServerStatus>('checking');
@@ -576,7 +574,11 @@ export function App() {
                 type="button"
                 className="btn-clear"
                 onClick={handleClear}
-                disabled={text.length === 0}
+                disabled={
+                  text.length === 0 &&
+                  selectedSampleId === null &&
+                  activeLocalDocId === null
+                }
               >
                 <Trash2 size={15} />
                 초기화
@@ -1029,11 +1031,6 @@ export function App() {
                 currentSensitivity={sensitivity}
                 currentSourceDocId={
                   activeLocalDocId ?? selectedSampleId ?? 'direct-input'
-                }
-                currentTitle={
-                  selectedSample?.title ??
-                  activeLocalDocId ??
-                  `직접 입력 분석 (${PRESET_DEFINITIONS[preset].label})`
                 }
                 currentAnalysis={analysis}
                 onLoadReportSource={handleLoadReportSource}

@@ -179,10 +179,20 @@ export function createApp(port: number, customDataDir?: string) {
         typeof body.sensitivity === 'number' ? body.sensitivity : 50;
       const analysis = analyzeText(body.sourceText, { preset, sensitivity });
 
-      const title =
-        typeof body.title === 'string' && body.title.trim()
-          ? body.title.trim()
-          : `TextTilt 분석 리포트 (${preset})`;
+      let title: string;
+      if (typeof body.title === 'string' && body.title.trim()) {
+        title = body.title.trim();
+      } else {
+        const existing = await storage.listReports();
+        const used = new Set(existing.map((r) => r.title.trim()));
+        if (!used.has('이름 없는 리포트')) {
+          title = '이름 없는 리포트';
+        } else {
+          let seq = 1;
+          while (used.has(`이름 없는 리포트 (${seq})`)) seq += 1;
+          title = `이름 없는 리포트 (${seq})`;
+        }
+      }
       const sourceDocumentId =
         typeof body.sourceDocumentId === 'string' && body.sourceDocumentId.trim()
           ? body.sourceDocumentId.trim()

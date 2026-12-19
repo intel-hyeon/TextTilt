@@ -28,10 +28,23 @@ interface ReportViewerProps {
   currentPreset: PresetId;
   currentSensitivity: number;
   currentSourceDocId: string;
-  currentTitle: string;
   currentAnalysis: AnalysisResult | null;
   onLoadReportSource: (report: DiagnosisReport) => void;
   onJumpToSkillFinding: (report: DiagnosisReport, finding: SkillFinding) => void;
+}
+
+const UNTITLED_BASE = '이름 없는 리포트';
+
+function getNextUntitledReportName(reports: DiagnosisReportSummary[]): string {
+  const existingTitles = new Set(reports.map((r) => r.title.trim()));
+  if (!existingTitles.has(UNTITLED_BASE)) {
+    return UNTITLED_BASE;
+  }
+  let index = 1;
+  while (existingTitles.has(`${UNTITLED_BASE} (${index})`)) {
+    index += 1;
+  }
+  return `${UNTITLED_BASE} (${index})`;
 }
 
 function formatDateTime(iso: string): string {
@@ -53,7 +66,6 @@ export function ReportViewer({
   currentPreset,
   currentSensitivity,
   currentSourceDocId,
-  currentTitle,
   currentAnalysis,
   onLoadReportSource,
   onJumpToSkillFinding
@@ -64,9 +76,10 @@ export function ReportViewer({
   );
   const [loadingList, setLoadingList] = useState(false);
 
-  // 리포트 작성 상태 (유형 선택 + 이름 설정)
+  // 리포트 작성 상태 (유형 선택 + 기본 이름 자동 부여)
+  const defaultReportName = getNextUntitledReportName(reports);
   const [draftType, setDraftType] = useState<ReportSourceType>('agent_skill');
-  const [draftTitle, setDraftTitle] = useState<string>(currentTitle);
+  const [draftTitle, setDraftTitle] = useState<string>(UNTITLED_BASE);
   const [isCustomDraftTitle, setIsCustomDraftTitle] = useState(false);
   const [draftDiagnosisNote, setDraftDiagnosisNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -84,12 +97,12 @@ export function ReportViewer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // 사용자가 이름을 직접 고치지 않았다면 활성 문서 제목에 맞춰 자동 갱신
+  // 사용자가 이름을 직접 고치지 않았다면 "이름 없는 리포트", "이름 없는 리포트 (1)"... 자동 동기화
   useEffect(() => {
     if (!isCustomDraftTitle) {
-      setDraftTitle(currentTitle);
+      setDraftTitle(defaultReportName);
     }
-  }, [currentTitle, isCustomDraftTitle]);
+  }, [defaultReportName, isCustomDraftTitle]);
 
   const loadReportDetail = useCallback(async (reportId: string) => {
     setErrorMsg(null);
@@ -150,12 +163,7 @@ export function ReportViewer({
 
   const handleSaveReport = async () => {
     if (!currentText.trim() || !currentAnalysis) return;
-    const resolvedTitle =
-      draftTitle.trim() ||
-      currentTitle ||
-      (draftType === 'agent_skill'
-        ? 'Agent Skill 구조 진단 리포트'
-        : '결정론적 분석 스냅샷');
+    const resolvedTitle = draftTitle.trim() || defaultReportName;
 
     setSaving(true);
     setErrorMsg(null);
@@ -332,7 +340,7 @@ export function ReportViewer({
                 void handleSaveReport();
               }
             }}
-            placeholder="저장할 리포트 이름을 입력하세요"
+            placeholder={defaultReportName}
           />
           <button
             type="button"
@@ -351,7 +359,7 @@ export function ReportViewer({
             className="report-note-input"
             value={draftDiagnosisNote}
             onChange={(e) => setDraftDiagnosisNote(e.target.value)}
-            placeholder="종합 진단 요약 메모 (비워두면 texttilt-diagnose Skill 스키마로 자동 생성)"
+            placeholder="종합 진단 요약 메모(비워두면 자동 생성)"
           />
         )}
       </div>
