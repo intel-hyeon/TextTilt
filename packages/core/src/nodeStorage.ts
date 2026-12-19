@@ -9,6 +9,13 @@ import type {
 
 const ALLOWED_DOC_EXTENSIONS = new Set(['.md', '.txt']);
 
+// 상단 내장 샘플 순서(기획서 -> 발표 대본 -> 보고서)와 동일한 우선 정렬
+const PREFERRED_DOC_ORDER: Record<string, number> = {
+  'proposal-draft.md': 0,
+  'final-speech.md': 1,
+  'perf-report.md': 2
+};
+
 export function getDefaultDataDir(fromDir: string): string {
   if (process.env.TEXTTILT_DATA_DIR) {
     return path.resolve(process.env.TEXTTILT_DATA_DIR);
@@ -84,7 +91,12 @@ export function createLocalStorage(dataDir: string) {
       });
     }
 
-    return docs.sort((a, b) => a.filename.localeCompare(b.filename));
+    return docs.sort((a, b) => {
+      const rankA = PREFERRED_DOC_ORDER[a.filename] ?? Number.MAX_SAFE_INTEGER;
+      const rankB = PREFERRED_DOC_ORDER[b.filename] ?? Number.MAX_SAFE_INTEGER;
+      if (rankA !== rankB) return rankA - rankB;
+      return a.filename.localeCompare(b.filename);
+    });
   }
 
   async function readDocument(id: string): Promise<LocalDocumentDetail | null> {
@@ -221,6 +233,37 @@ export function createLocalStorage(dataDir: string) {
     return normalizedReport;
   }
 
+  async function deleteReport(reportId: string): Promise<boolean> {
+    await ensureDirs();
+    const safeId = assertSafeIdentifier(reportId);
+    const filename = safeId.endsWith('.json') ? safeId : `${safeId}.json`;
+    const fullPath = path.join(reportsDir, filename);
+
+    try {
+      await fs.unlink(fullPath);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async function deleteAllReports(): Promise<number> {
+    await ensureDirs();
+    const entries = await fs.readdir(reportsDir, { withFileTypes: true });
+    let deletedCount = 0;
+
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+      await fs.unlink(path.join(reportsDir, entry.name));
+      deletedCount += 1;
+    }
+
+    return deletedCount;
+  }
+
   return {
     dataDir,
     documentsDir,
@@ -230,6 +273,8 @@ export function createLocalStorage(dataDir: string) {
     saveDocument,
     listReports,
     readReport,
-    saveReport
+    saveReport,
+    deleteReport,
+    deleteAllReports
   };
 }

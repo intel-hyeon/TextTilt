@@ -66,15 +66,15 @@ description: Diagnoses structural text skew, keyword repetition/clustering, and 
   "documentId": "proposal-draft.md",
   "preset": "proposal",
   "sensitivity": 50,
-  "overallDiagnosis": "전체 기울기 65.8점(편중 경고)입니다. 구간 #2에 전체 분량의 69.6%(평균 대비 2.78배)가 몰려 있고 '일정'·'자동화' 표현이 집중 반복되어 중반부 가독성이 크게 저하됩니다.",
+  "overallDiagnosis": "전체 기울기 65.8점(편중 경고)입니다. 구간 2에 전체 분량의 69.6%(평균 대비 2.78배)가 몰려 있고 '일정'·'자동화' 표현이 집중 반복되어 중반부 가독성이 크게 저하됩니다.",
   "findings": [
     {
       "sectionIndex": 1,
       "targetType": "length_skew",
       "metricLabel": "구간 분량 편중",
       "severity": "critical",
-      "metricEvidence": "구간 #2가 전체의 69.6%(375자)로 평균 대비 2.78배(심각 기준 2.10배 초과)",
-      "revisionGuide": "2번 섹션을 '2-1. 일정 추출 파이프라인', '2-2. 사용자 맞춤 규칙·팀플 동기화', '2-3. 변경 감지 및 시험 기간 재배치' 3개 하위 문단으로 분할하세요."
+      "metricEvidence": "구간 2가 전체의 69.6%(375자)로 평균 대비 2.78배(심각 기준 2.10배 초과)",
+      "revisionGuide": "구간 2를 '2-1. 일정 추출 파이프라인', '2-2. 사용자 맞춤 규칙·팀플 동기화', '2-3. 변경 감지 및 시험 기간 재배치' 3개 하위 문단으로 분할하세요."
     },
     {
       "sectionIndex": 1,
@@ -82,7 +82,7 @@ description: Diagnoses structural text skew, keyword repetition/clustering, and 
       "targetType": "keyword_cluster",
       "metricLabel": "반복 · 어휘 다양성",
       "severity": "critical",
-      "metricEvidence": "'일정' 16회 출현(10.2%), 이 중 88%가 구간 #2에 집중",
+      "metricEvidence": "'일정' 16회 출현(10.2%), 이 중 88%가 구간 2에 집중",
       "revisionGuide": "반복되는 '일정 자동화 ~' 복합 명사를 문맥에 맞게 '추출 엔진', '타임라인 배치', '알림 큐', '복습 스케줄' 등으로 구체화해 중복 수식을 줄이세요."
     }
   ],

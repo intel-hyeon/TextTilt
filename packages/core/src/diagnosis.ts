@@ -61,7 +61,7 @@ export function buildDeterministicFindings(
     }
     if (kw.clusterStatus !== 'normal') {
       reasons.push(
-        `전체 출현의 ${(kw.maxSectionShare * 100).toFixed(0)}%가 구간 #${kw.dominantSectionIndex + 1}에 집중`
+        `전체 출현의 ${(kw.maxSectionShare * 100).toFixed(0)}%가 구간 ${kw.dominantSectionIndex + 1}에 집중`
       );
     }
 
@@ -86,7 +86,7 @@ export function buildDeterministicFindings(
       metricCategory: 'sentence_monotony',
       metricLabel: '문장 패턴 단조로움',
       severity: run.status,
-      title: `구간 #${run.sectionIndex + 1}에서 "${run.pattern}" 종결 패턴 ${run.length}문장 연속`,
+      title: `구간 ${run.sectionIndex + 1}에서 "${run.pattern}" 종결 패턴 ${run.length}문장 연속`,
       evidence: `연속된 ${run.length}개 문장이 동일한 종결 어미(${run.pattern})로 끝나 리듬이 단조로워졌습니다.`,
       revisionGuide:
         '연속된 문장 중 일부를 명사형 요약, 의문/전환 문장, 또는 앞뒤 문장 결합(복문)으로 변주해 읽기·말하기 리듬에 강약을 주세요.',

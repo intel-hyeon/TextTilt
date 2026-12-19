@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Bot,
   FileCheck2,
   FolderOpen,
   RefreshCw,
   Save,
-  ShieldCheck
+  ShieldCheck,
+  Trash2
 } from 'lucide-react';
 import type {
   AnalysisResult,
@@ -15,6 +17,7 @@ import type {
   PresetId,
   SkillFinding
 } from '@texttilt/core';
+import { SectionRefText } from './SectionRefText.js';
 
 interface ReportViewerProps {
   currentText: string;
@@ -57,8 +60,11 @@ export function ReportViewer({
   );
   const [loadingList, setLoadingList] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const loadReportDetail = useCallback(async (reportId: string) => {
     setErrorMsg(null);
@@ -84,9 +90,15 @@ export function ReportViewer({
         const data = (await res.json()) as { reports: DiagnosisReportSummary[] };
         setReports(data.reports);
 
+        if (data.reports.length === 0) {
+          setSelectedReport(null);
+          setConfirmDeleteAll(false);
+          return;
+        }
+
         if (autoSelectId) {
           await loadReportDetail(autoSelectId);
-        } else if (data.reports.length > 0) {
+        } else {
           setSelectedReport((prev) => {
             if (prev && data.reports.some((r) => r.reportId === prev.reportId)) {
               return prev;
@@ -112,7 +124,8 @@ export function ReportViewer({
     if (!currentText.trim() || !currentAnalysis) return;
     setSaving(true);
     setErrorMsg(null);
-    setSaveNotice(null);
+    setStatusNotice(null);
+    setConfirmDeleteAll(false);
     try {
       const res = await fetch('/api/reports', {
         method: 'POST',
@@ -128,12 +141,53 @@ export function ReportViewer({
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const saved = (await res.json()) as DiagnosisReport;
-      setSaveNotice(`리포트 "${saved.reportId}"가 data/reports/에 저장되었습니다.`);
+      setStatusNotice(`리포트 "${saved.reportId}"가 저장되었습니다.`);
       await fetchReports(saved.reportId);
     } catch {
       setErrorMsg('현재 분석 리포트를 저장하지 못했습니다.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteOne = async (reportId: string, title: string) => {
+    setDeletingId(reportId);
+    setErrorMsg(null);
+    setStatusNotice(null);
+    setConfirmDeleteAll(false);
+    try {
+      const res = await fetch(`/api/reports/${encodeURIComponent(reportId)}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setStatusNotice(`리포트 "${title}"이(가) 삭제되었습니다.`);
+      if (selectedReport?.reportId === reportId) {
+        setSelectedReport(null);
+      }
+      await fetchReports();
+    } catch {
+      setErrorMsg('리포트를 삭제하지 못했습니다.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleDeleteAll = async () => {
+    setDeletingAll(true);
+    setErrorMsg(null);
+    setStatusNotice(null);
+    try {
+      const res = await fetch('/api/reports', { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { deletedCount: number };
+      setConfirmDeleteAll(false);
+      setSelectedReport(null);
+      setReports([]);
+      setStatusNotice(`저장된 리포트 ${data.deletedCount}건을 모두 삭제했습니다.`);
+    } catch {
+      setErrorMsg('리포트 전체 삭제 중 오류가 발생했습니다.');
+    } finally {
+      setDeletingAll(false);
     }
   };
 
@@ -159,9 +213,55 @@ export function ReportViewer({
           <RefreshCw size={14} />
           {loadingList ? '불러오는 중...' : 'MCP 리포트 새로고침'}
         </button>
+
+        <button
+          type="button"
+          className="btn-danger-outline"
+          onClick={() => {
+            setStatusNotice(null);
+            setConfirmDeleteAll(true);
+          }}
+          disabled={reports.length === 0 || deletingAll}
+        >
+          <Trash2 size={14} />
+          전체 삭제
+        </button>
       </div>
 
-      {saveNotice && <div className="report-notice">{saveNotice}</div>}
+      {confirmDeleteAll && (
+        <div className="delete-confirm-banner" role="alertdialog" aria-label="리포트 전체 삭제 경고">
+          <div className="delete-confirm-text">
+            <AlertTriangle size={18} color="#e11d48" />
+            <div>
+              <strong>
+                저장된 리포트 {reports.length}건을 모두 삭제하시겠습니까?
+              </strong>
+              <p>삭제한 리포트 파일은 복구할 수 없습니다.</p>
+            </div>
+          </div>
+          <div className="delete-confirm-actions">
+            <button
+              type="button"
+              className="btn-clear"
+              onClick={() => setConfirmDeleteAll(false)}
+              disabled={deletingAll}
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              className="btn-danger-solid"
+              onClick={() => void handleDeleteAll()}
+              disabled={deletingAll}
+            >
+              <Trash2 size={14} />
+              {deletingAll ? '삭제 중...' : '전체 삭제 실행'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {statusNotice && <div className="report-notice">{statusNotice}</div>}
       {errorMsg && <div className="report-error">{errorMsg}</div>}
 
       {reports.length === 0 ? (
@@ -175,48 +275,71 @@ export function ReportViewer({
         </div>
       ) : (
         <>
-          <div className="report-list" role="list" aria-label="저장된 진단 리포트 목록">
+          <div
+            className="report-list"
+            role="list"
+            aria-label="저장된 진단 리포트 목록"
+          >
             {reports.map((item) => {
               const isSelected = selectedReport?.reportId === item.reportId;
+              const isDeleting = deletingId === item.reportId;
               return (
-                <button
+                <div
                   key={item.reportId}
-                  type="button"
                   role="listitem"
-                  className={`report-list-item ${isSelected ? 'selected' : ''}`}
-                  onClick={() => void loadReportDetail(item.reportId)}
+                  className={`report-list-row ${isSelected ? 'selected' : ''}`}
                 >
-                  <div className="report-item-top">
-                    <span
-                      className={`report-source-badge ${
-                        item.sourceType === 'agent_skill' ? 'skill' : 'snapshot'
-                      }`}
-                    >
-                      {item.sourceType === 'agent_skill' ? (
-                        <>
-                          <Bot size={13} />
-                          Agent Skill 진단
-                        </>
-                      ) : (
-                        <>
-                          <FileCheck2 size={13} />
-                          결정론적 스냅샷
-                        </>
-                      )}
-                    </span>
-                    <span className="report-item-score tabular-nums">
-                      {item.overallTiltScore.toFixed(1)}점 ({item.grade})
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    className="report-list-select"
+                    onClick={() => void loadReportDetail(item.reportId)}
+                  >
+                    <div className="report-item-top">
+                      <span
+                        className={`report-source-badge ${
+                          item.sourceType === 'agent_skill'
+                            ? 'skill'
+                            : 'snapshot'
+                        }`}
+                      >
+                        {item.sourceType === 'agent_skill' ? (
+                          <>
+                            <Bot size={13} />
+                            Agent Skill 진단
+                          </>
+                        ) : (
+                          <>
+                            <FileCheck2 size={13} />
+                            결정론적 스냅샷
+                          </>
+                        )}
+                      </span>
+                      <span className="report-item-score tabular-nums">
+                        {item.overallTiltScore.toFixed(1)}점 ({item.grade})
+                      </span>
+                    </div>
 
-                  <strong className="report-item-title">{item.title}</strong>
+                    <strong className="report-item-title">{item.title}</strong>
 
-                  <div className="report-item-meta tabular-nums">
-                    <span>원본: {item.sourceDocumentId}</span>
-                    <span>진단 {item.findingCount}건</span>
-                    <span>{formatDateTime(item.createdAt)}</span>
-                  </div>
-                </button>
+                    <div className="report-item-meta tabular-nums">
+                      <span>원본: {item.sourceDocumentId}</span>
+                      <span>진단 {item.findingCount}건</span>
+                      <span>{formatDateTime(item.createdAt)}</span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="report-delete-btn"
+                    onClick={() => void handleDeleteOne(item.reportId, item.title)}
+                    disabled={isDeleting || deletingAll}
+                    aria-label={`${item.title} 삭제`}
+                    title="이 리포트 삭제"
+                  >
+                    <Trash2 size={15} />
+                    <span>{isDeleting ? '삭제 중' : '삭제'}</span>
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -251,13 +374,15 @@ export function ReportViewer({
                   onClick={() => onLoadReportSource(selectedReport)}
                 >
                   <FolderOpen size={14} />
-                  원문을 형광펜 뷰어에 열기
+                  원문을 본문 뷰어에 열기
                 </button>
               </div>
 
               <div className="report-overall-box">
                 <strong>종합 구조 진단 요약</strong>
-                <p>{selectedReport.overallDiagnosis}</p>
+                <p>
+                  <SectionRefText text={selectedReport.overallDiagnosis} />
+                </p>
               </div>
 
               <div className="diagnosis-list">
@@ -269,7 +394,7 @@ export function ReportViewer({
                     <div className="diagnosis-card-top">
                       <div className="diagnosis-badges">
                         <span className="diagnosis-rank tabular-nums">
-                          #{idx + 1}
+                          {idx + 1}.
                         </span>
                         <span
                           className={`stage-badge ${
@@ -288,6 +413,7 @@ export function ReportViewer({
                         <button
                           type="button"
                           className="diagnosis-jump-btn"
+                          data-keep-focus="true"
                           onClick={() =>
                             onJumpToSkillFinding(selectedReport, finding)
                           }
@@ -299,10 +425,12 @@ export function ReportViewer({
                     </div>
 
                     <p className="diagnosis-evidence">
-                      <strong>지표 근거:</strong> {finding.metricEvidence}
+                      <strong>지표 근거:</strong>{' '}
+                      <SectionRefText text={finding.metricEvidence} />
                     </p>
                     <div className="diagnosis-guide">
-                      <strong>개선 가이드:</strong> {finding.revisionGuide}
+                      <strong>개선 가이드:</strong>{' '}
+                      <SectionRefText text={finding.revisionGuide} />
                     </div>
                   </article>
                 ))}

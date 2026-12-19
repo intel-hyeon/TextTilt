@@ -33,7 +33,7 @@ export function KeywordHeatmap({
 
   return (
     <div className="heatmap-wrapper">
-      <div className="heatmap-scroll">
+      <div className="heatmap-scroll" data-keep-focus="true">
         <table className="heatmap-table" aria-label="키워드 구간 분포 히트맵">
           <thead>
             <tr>
@@ -45,7 +45,9 @@ export function KeywordHeatmap({
               </th>
               {sections.map((section) => (
                 <th key={section.index} scope="col" className="heatmap-sec-col">
-                  구간 #{section.index + 1}
+                  <strong className="section-ref-bold">
+                    구간 {section.index + 1}
+                  </strong>
                 </th>
               ))}
             </tr>
@@ -113,8 +115,8 @@ export function KeywordHeatmap({
                           }
                           title={
                             count > 0
-                              ? `"${kw.term}" — 구간 #${section.index + 1}에 ${count}회 등장 (클릭하여 본문에서 형광펜 강조)`
-                              : `"${kw.term}" — 구간 #${section.index + 1}에 등장 없음`
+                              ? `"${kw.term}" — 구간 ${section.index + 1}에 ${count}회 등장 (클릭하여 본문에서 강조)`
+                              : `"${kw.term}" — 구간 ${section.index + 1}에 등장 없음`
                           }
                         >
                           <span className="tabular-nums">
@@ -133,7 +135,8 @@ export function KeywordHeatmap({
 
       <p className="chart-caption">
         키워드나 숫자 셀을 클릭(터치)하면 본문에서 해당 단어가 집중적으로
-        강조됩니다. 점선 테두리 셀은 특정 구간 집중 편향 지점입니다.
+        강조되며, 다른 영역을 클릭(터치)하면 선택이 해제됩니다. 점선 테두리
+        셀은 특정 구간 집중 편향 지점입니다.
       </p>
     </div>
   );

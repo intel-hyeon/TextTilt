@@ -5,6 +5,7 @@ import {
   type AnalysisResult,
   type DeterministicFinding
 } from '@texttilt/core';
+import { SectionRefText } from './SectionRefText.js';
 
 interface BasicDiagnosisPanelProps {
   analysis: AnalysisResult;
@@ -24,7 +25,10 @@ export function BasicDiagnosisPanel({
     return (
       <div className="placeholder-box">
         <strong>진단할 텍스트가 없습니다</strong>
-        <span>문서를 입력하면 임계치를 초과한 구조적 편향만 선별해 수정 방향을 안내합니다.</span>
+        <span>
+          문서를 입력하면 임계치를 초과한 구조적 편향만 선별해 수정 방향을
+          안내합니다.
+        </span>
       </div>
     );
   }
@@ -54,7 +58,7 @@ export function BasicDiagnosisPanel({
         >
           <div className="diagnosis-card-top">
             <div className="diagnosis-badges">
-              <span className="diagnosis-rank tabular-nums">#{index + 1}</span>
+              <span className="diagnosis-rank tabular-nums">{index + 1}.</span>
               <span
                 className={`stage-badge ${
                   finding.severity === 'critical' ? 'coral' : 'amber'
@@ -70,6 +74,7 @@ export function BasicDiagnosisPanel({
               <button
                 type="button"
                 className="diagnosis-jump-btn"
+                data-keep-focus="true"
                 onClick={() => onJumpToFinding(finding)}
               >
                 본문 위치 보기
@@ -78,10 +83,15 @@ export function BasicDiagnosisPanel({
             )}
           </div>
 
-          <h3 className="diagnosis-title">{finding.title}</h3>
-          <p className="diagnosis-evidence">{finding.evidence}</p>
+          <h3 className="diagnosis-title">
+            <SectionRefText text={finding.title} />
+          </h3>
+          <p className="diagnosis-evidence">
+            <SectionRefText text={finding.evidence} />
+          </p>
           <div className="diagnosis-guide">
-            <strong>수정 방향:</strong> {finding.revisionGuide}
+            <strong>수정 방향:</strong>{' '}
+            <SectionRefText text={finding.revisionGuide} />
           </div>
         </article>
       ))}

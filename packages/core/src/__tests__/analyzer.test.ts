@@ -20,7 +20,8 @@ TextTilt는 결정론적으로 동작합니다.`;
 
     const sections = splitSections(sample);
     expect(sections).toHaveLength(2);
-    expect(sections[0].label).toContain('1. 환경 점검');
+    expect(sections[0].label).toBe('구간 1');
+    expect(sections[1].label).toBe('구간 2');
 
     const firstSentences = splitSentences(sections[0]);
     expect(firstSentences).toHaveLength(2);

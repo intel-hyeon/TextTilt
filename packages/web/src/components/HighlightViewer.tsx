@@ -8,6 +8,7 @@ import {
   type SentenceMetric,
   type SeverityLevel
 } from '@texttilt/core';
+import { SectionRefText } from './SectionRefText.js';
 
 type IndicatorKey =
   | 'overall_tilt'
@@ -15,7 +16,11 @@ type IndicatorKey =
   | 'repetition_diversity'
   | 'sentence_monotony';
 
-type FilterMode = 'all' | 'length_skew' | 'repetition_diversity' | 'sentence_monotony';
+type FilterMode =
+  | 'all'
+  | 'length_skew'
+  | 'repetition_diversity'
+  | 'sentence_monotony';
 
 interface TooltipPayload {
   title: string;
@@ -31,7 +36,6 @@ interface HighlightViewerProps {
   analysis: AnalysisResult;
   focusedSectionIndex: number | null;
   focusedKeyword: string | null;
-  onClearFocus: () => void;
 }
 
 const FOUR_INDICATORS: { key: IndicatorKey; label: string }[] = [
@@ -52,8 +56,7 @@ function severityBadgeText(level: SeverityLevel): string {
 export function HighlightViewer({
   analysis,
   focusedSectionIndex,
-  focusedKeyword,
-  onClearFocus
+  focusedKeyword
 }: HighlightViewerProps) {
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [tooltip, setTooltip] = useState<TooltipPayload | null>(null);
@@ -155,7 +158,7 @@ export function HighlightViewer({
           ];
           if (kw.clusterStatus !== 'normal') {
             parts.push(
-              `구간 #${kw.dominantSectionIndex + 1}에 ${(kw.maxSectionShare * 100).toFixed(0)}% 집중 쏠림`
+              `구간 ${kw.dominantSectionIndex + 1}에 ${(kw.maxSectionShare * 100).toFixed(0)}% 집중 쏠림`
             );
           }
           reasons.push(parts.join(' · '));
@@ -165,7 +168,7 @@ export function HighlightViewer({
       if (section.status !== 'normal') {
         indicators.push('length_skew');
         reasons.push(
-          `분량 편중 구간 #${section.index + 1} 내부 (평균 대비 ${section.avgRatio.toFixed(2)}배)`
+          `분량 편중 구간 ${section.index + 1} 내부 (평균 대비 ${section.avgRatio.toFixed(2)}배)`
         );
       }
 
@@ -202,6 +205,7 @@ export function HighlightViewer({
         <mark
           key={`${keyPrefix}-tok-${matchStart}`}
           className={markClass}
+          data-keep-focus="true"
           tabIndex={0}
           onMouseEnter={handleWordEnter}
           onMouseLeave={() => setTooltip(null)}
@@ -280,13 +284,13 @@ export function HighlightViewer({
       if (isSentenceFlagged && run) {
         const sentIndicators: IndicatorKey[] = ['sentence_monotony'];
         const sentReasons: string[] = [
-          `구간 #${section.index + 1}에서 "${run.pattern}" 종결 패턴이 ${run.length}문장 연속 반복됨 (${sentence.charCountNoSpaces}자)`
+          `구간 ${section.index + 1}에서 "${run.pattern}" 종결 패턴이 ${run.length}문장 연속 반복됨 (${sentence.charCountNoSpaces}자)`
         ];
 
         if (section.status !== 'normal') {
           sentIndicators.push('length_skew');
           sentReasons.push(
-            `분량 편중 구간 #${section.index + 1} 내부 (평균 대비 ${section.avgRatio.toFixed(2)}배)`
+            `분량 편중 구간 ${section.index + 1} 내부 (평균 대비 ${section.avgRatio.toFixed(2)}배)`
           );
         }
         if (analysis.summary.status !== 'normal') {
@@ -295,7 +299,7 @@ export function HighlightViewer({
 
         const handleSentEnter = (e: MouseEvent<HTMLSpanElement>) => {
           openTooltipFromElement(e.currentTarget, {
-            title: `문장 #${sentence.sentenceIndex + 1} · 종결 패턴 반복 (${run.pattern})`,
+            title: `문장 ${sentence.sentenceIndex + 1} · 종결 패턴 반복 (${run.pattern})`,
             severity: run.status,
             indicators: sentIndicators,
             reasons: sentReasons
@@ -306,13 +310,14 @@ export function HighlightViewer({
           <span
             key={`sent-${sentence.sentenceIndex}`}
             className={`hl-sentence hl-sentence-${run.status}`}
+            data-keep-focus="true"
             tabIndex={0}
             onMouseEnter={handleSentEnter}
             onMouseLeave={() => setTooltip(null)}
             onClick={handleSentEnter}
             onFocus={(e) =>
               openTooltipFromElement(e.currentTarget, {
-                title: `문장 #${sentence.sentenceIndex + 1} · 종결 패턴 반복 (${run.pattern})`,
+                title: `문장 ${sentence.sentenceIndex + 1} · 종결 패턴 반복 (${run.pattern})`,
                 severity: run.status,
                 indicators: sentIndicators,
                 reasons: sentReasons
@@ -355,7 +360,7 @@ export function HighlightViewer({
         <strong>표시할 본문이 없습니다</strong>
         <span>
           입력 영역에 텍스트를 붙여넣거나 샘플 문서를 선택하면 편향된 문장과
-          단어에 형광펜 하이라이트가 표시됩니다.
+          단어에 하이라이트가 표시됩니다.
         </span>
       </div>
     );
@@ -363,12 +368,17 @@ export function HighlightViewer({
 
   return (
     <div className="hl-viewer">
-      {/* 형광펜 필터 & 범례 바 */}
+      {/* 하이라이트 필터 & 포커스 상태 안내 바 */}
       <div className="hl-toolbar">
-        <div className="hl-filter-group" role="group" aria-label="형광펜 지표 필터">
+        <div
+          className="hl-filter-group"
+          role="group"
+          aria-label="하이라이트 지표 필터"
+          data-keep-focus="true"
+        >
           {(
             [
-              { id: 'all', label: '전체 형광펜' },
+              { id: 'all', label: '전체 하이라이트' },
               { id: 'length_skew', label: '구간 분량 편중' },
               { id: 'repetition_diversity', label: '반복·어휘 다양성' },
               { id: 'sentence_monotony', label: '문장 패턴 단조로움' }
@@ -386,19 +396,23 @@ export function HighlightViewer({
         </div>
 
         {(focusedSectionIndex !== null || focusedKeyword !== null) && (
-          <button
-            type="button"
-            className="hl-clear-focus"
-            onClick={onClearFocus}
-          >
-            포커스 해제
-            {focusedKeyword ? ` ("${focusedKeyword}")` : ''}
-            {focusedSectionIndex !== null ? ` (구간 #${focusedSectionIndex + 1})` : ''}
-          </button>
+          <span className="hl-focus-hint">
+            강조 중:
+            {focusedKeyword ? ` "${focusedKeyword}"` : ''}
+            {focusedSectionIndex !== null ? (
+              <>
+                {' '}
+                <strong className="section-ref-bold">
+                  구간 {focusedSectionIndex + 1}
+                </strong>
+              </>
+            ) : null}
+            {' · 다른 곳 클릭/터치 시 해제'}
+          </span>
         )}
       </div>
 
-      <div className="hl-legend" aria-label="형광펜 색상 안내">
+      <div className="hl-legend" aria-label="하이라이트 색상 안내">
         <span className="hl-legend-chip">
           <mark className="hl-mark hl-word-critical">심각 반복·쏠림 단어</mark>
         </span>
@@ -411,7 +425,7 @@ export function HighlightViewer({
           </span>
         </span>
         <span className="hl-legend-tip">
-          형광펜 표시 위에 마우스를 올리거나(모바일은 터치) 4대 지표 중 어디에
+          하이라이트 위에 마우스를 올리거나(모바일은 터치) 4대 지표 중 어디에
           해당하는지 확인하세요.
         </span>
       </div>
@@ -452,12 +466,15 @@ export function HighlightViewer({
               } ${isFocusedSection ? 'section-focused' : ''}`}
             >
               <div className="paragraph-meta">
-                <span className="paragraph-heading">{section.label}</span>
+                <strong className="paragraph-heading section-ref-bold">
+                  {section.label}
+                </strong>
                 <div className="paragraph-meta-right">
                   {isSkewHighlighted && (
                     <button
                       type="button"
                       className={`skew-pill skew-pill-${section.status}`}
+                      data-keep-focus="true"
                       onMouseEnter={handleSectionBadgeEnter}
                       onMouseLeave={() => setTooltip(null)}
                       onClick={handleSectionBadgeEnter}
@@ -489,11 +506,12 @@ export function HighlightViewer({
         })}
       </div>
 
-      {/* 4대 지표 매핑 플로팅 툴팁 (데스크톱: 요소 위/아래 자동 배치 / 모바일: 하단 고정 카드) */}
+      {/* 4대 지표 매핑 플로팅 툴팁 */}
       {tooltip && (
         <div
           className={`hl-tooltip ${tooltip.anchorY < 240 ? 'place-below' : 'place-above'}`}
           role="tooltip"
+          data-keep-focus="true"
           style={{
             left: `${Math.min(
               Math.max(180, tooltip.anchorX),
@@ -506,7 +524,9 @@ export function HighlightViewer({
           }}
         >
           <div className="hl-tooltip-header">
-            <strong className="hl-tooltip-title">{tooltip.title}</strong>
+            <strong className="hl-tooltip-title">
+              <SectionRefText text={tooltip.title} />
+            </strong>
             <span className={`hl-tooltip-sev sev-${tooltip.severity}`}>
               {severityBadgeText(tooltip.severity)}
             </span>
@@ -530,7 +550,9 @@ export function HighlightViewer({
 
           <ul className="hl-tooltip-reasons">
             {tooltip.reasons.map((reason, idx) => (
-              <li key={idx}>{reason}</li>
+              <li key={idx}>
+                <SectionRefText text={reason} />
+              </li>
             ))}
           </ul>
 

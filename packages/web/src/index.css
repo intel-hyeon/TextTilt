@@ -1504,7 +1504,7 @@ input {
   color: #f8fafc;
 }
 
-.report-overall-box strong {
+.report-overall-box > strong {
   display: block;
   font-size: 0.82rem;
   color: #fde68a;
@@ -1515,6 +1515,173 @@ input {
   margin: 0;
   font-size: 0.94rem;
   line-height: 1.6;
+}
+
+/* ===========================
+   Stage 6: Refinements & Report Deletion Controls
+   =========================== */
+.section-ref-bold {
+  display: inline;
+  font-weight: 800;
+  color: inherit;
+}
+
+.hl-focus-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--amber-50);
+  border: 1px solid var(--amber-500);
+  color: #92400e;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.btn-danger-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--coral-500);
+  background: #ffffff;
+  color: var(--coral-600);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--coral-50);
+}
+
+.btn-danger-outline:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: 10px;
+  border: none;
+  background: var(--coral-600);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background: #be123c;
+}
+
+.btn-danger-solid:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.delete-confirm-banner {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--coral-500);
+  background: var(--coral-50);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.delete-confirm-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #881337;
+}
+
+.delete-confirm-text strong {
+  display: block;
+  font-size: 0.94rem;
+}
+
+.delete-confirm-text p {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: #9f1239;
+}
+
+.delete-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-list-row {
+  display: flex;
+  align-items: stretch;
+  border-radius: 12px;
+  border: 1.5px solid var(--slate-200);
+  background: var(--slate-50);
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.report-list-row:hover {
+  border-color: var(--slate-400);
+  background: #ffffff;
+}
+
+.report-list-row.selected {
+  border-color: var(--navy-900);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+}
+
+.report-list-select {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 14px 16px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-delete-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14px;
+  border: none;
+  border-left: 1px solid var(--slate-200);
+  background: transparent;
+  color: var(--slate-500);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.report-delete-btn:hover:not(:disabled) {
+  background: var(--coral-50);
+  color: var(--coral-600);
+}
+
+.report-delete-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Sample Selector Chips */

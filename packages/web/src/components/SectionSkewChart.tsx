@@ -23,7 +23,6 @@ export function SectionSkewChart({
     );
   }
 
-  // 차트 가로 스케일 상한 (평균 대비 배수 기준: 경고선과 최대 막대가 모두 겹치지 않게 여유 확보)
   const scaleMax = Math.max(
     sectionSkewCritical * 1.15,
     maxAvgRatio * 1.12,
@@ -51,7 +50,12 @@ export function SectionSkewChart({
         </span>
       </div>
 
-      <div className="skew-bars" role="list" aria-label="구간별 분량 막대 차트">
+      <div
+        className="skew-bars"
+        role="list"
+        aria-label="구간별 분량 막대 차트"
+        data-keep-focus="true"
+      >
         {sections.map((section) => {
           const barWidthPct = Math.min(100, (section.avgRatio / scaleMax) * 100);
           const isFocused = focusedSectionIndex === section.index;
@@ -63,10 +67,12 @@ export function SectionSkewChart({
               role="listitem"
               className={`skew-bar-row ${isFocused ? 'focused' : ''}`}
               onClick={() => onSelectSection(section.index)}
-              title={`${section.label} 클릭하여 본문 하이라이트로 이동`}
+              title={`${section.label} 클릭하여 본문 뷰어로 이동`}
             >
               <div className="skew-row-header">
-                <span className="skew-row-label">{section.label}</span>
+                <strong className="skew-row-label section-ref-bold">
+                  {section.label}
+                </strong>
                 <span className="skew-row-meta tabular-nums">
                   <strong>{section.avgRatio.toFixed(2)}배</strong> ·{' '}
                   {(section.shareRatio * 100).toFixed(1)}% ·{' '}
@@ -75,7 +81,6 @@ export function SectionSkewChart({
               </div>
 
               <div className="skew-track">
-                {/* 기준선 */}
                 <span
                   className="skew-ref-line ref-avg"
                   style={{ left: `${avgLinePct}%` }}
@@ -92,7 +97,6 @@ export function SectionSkewChart({
                   aria-hidden="true"
                 />
 
-                {/* 막대 */}
                 <span
                   className={`skew-bar-fill status-${section.status}`}
                   style={{ width: `${Math.max(4, barWidthPct)}%` }}
@@ -104,8 +108,8 @@ export function SectionSkewChart({
       </div>
 
       <p className="chart-caption">
-        각 구간 막대를 클릭(터치)하면 아래 <strong>본문 형광펜 뷰어</strong>의
-        해당 구간으로 이동합니다.
+        각 구간 막대를 클릭(터치)하면 아래 <strong>본문 뷰어</strong>의 해당
+        구간으로 이동합니다.
       </p>
     </div>
   );

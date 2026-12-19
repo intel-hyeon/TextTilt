@@ -238,6 +238,38 @@ export function createApp(port: number, customDataDir?: string) {
     }
   });
 
+  app.delete('/api/reports/:reportId', async (req, res) => {
+    try {
+      const deleted = await storage.deleteReport(req.params.reportId);
+      if (!deleted) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: '삭제할 리포트를 찾을 수 없습니다.'
+        });
+        return;
+      }
+      res.json({ deleted: true, reportId: req.params.reportId });
+    } catch (error) {
+      const msg = (error as Error).message;
+      res.status(msg === 'INVALID_ID' ? 400 : 500).json({
+        error: msg,
+        message: '유효하지 않은 리포트 식별자입니다.'
+      });
+    }
+  });
+
+  app.delete('/api/reports', async (_req, res) => {
+    try {
+      const deletedCount = await storage.deleteAllReports();
+      res.json({ deleted: true, deletedCount });
+    } catch (error) {
+      res.status(500).json({
+        error: 'STORAGE_ERROR',
+        message: (error as Error).message
+      });
+    }
+  });
+
   // 빌드된 웹 정적 파일이 존재하면 동일 포트에서 모바일/데스크톱 직접 서빙 지원
   const webDistDir = path.resolve(__dirname, '../../web/dist');
   if (fs.existsSync(webDistDir)) {

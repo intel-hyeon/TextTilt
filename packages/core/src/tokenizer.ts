@@ -186,22 +186,8 @@ export function normalizeNewlines(text: string): string {
   return text.replace(/\r\n/g, '\n');
 }
 
-function buildSectionLabel(sectionText: string, index: number): string {
-  const firstLine = sectionText.split('\n')[0]?.trim() ?? '';
-  const cleaned = firstLine.replace(/^#+\s*/, '').trim();
-
-  // 첫 줄이 짧은 제목 형태(2~28자)이거나 숫자로 시작하는 헤딩이면 섹션 라벨로 활용
-  if (
-    sectionText.includes('\n') &&
-    cleaned.length >= 2 &&
-    cleaned.length <= 28
-  ) {
-    return `구간 ${index + 1} · ${cleaned}`;
-  }
-  const preview = cleaned.slice(0, 16);
-  return preview.length < cleaned.length
-    ? `구간 ${index + 1} · ${preview}…`
-    : `구간 ${index + 1} · ${preview || '빈 구간'}`;
+function buildSectionLabel(_sectionText: string, index: number): string {
+  return `구간 ${index + 1}`;
 }
 
 /**

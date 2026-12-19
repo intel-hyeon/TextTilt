@@ -220,6 +220,71 @@ export function App() {
     setFocusedKeyword(null);
   }, []);
 
+  // PC 외부 클릭 및 모바일 스크롤 외 터치 시 키워드/구간 포커스 자동 해제 (6-5)
+  useEffect(() => {
+    if (focusedSectionIndex === null && focusedKeyword === null) return;
+
+    const isInsideKeepFocus = (target: EventTarget | null): boolean => {
+      if (!(target instanceof Element)) return false;
+      return target.closest('[data-keep-focus="true"]') !== null;
+    };
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchTracking = false;
+    let handledByTouch = false;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        touchTracking = false;
+        return;
+      }
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchTracking = true;
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (!touchTracking || e.changedTouches.length === 0) return;
+      touchTracking = false;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.hypot(dx, dy) >= 10) return;
+      if (!isInsideKeepFocus(e.target)) {
+        handledByTouch = true;
+        handleClearFocus();
+        window.setTimeout(() => {
+          handledByTouch = false;
+        }, 350);
+      }
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      if (handledByTouch) return;
+      if (!isInsideKeepFocus(e.target)) {
+        handleClearFocus();
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleClearFocus();
+      }
+    };
+
+    document.addEventListener('touchstart', handleTouchStart, { passive: true });
+    document.addEventListener('touchend', handleTouchEnd, { passive: true });
+    document.addEventListener('click', handleClick);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('touchstart', handleTouchStart);
+      document.removeEventListener('touchend', handleTouchEnd);
+      document.removeEventListener('click', handleClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [focusedSectionIndex, focusedKeyword, handleClearFocus]);
+
   const stats = useMemo(() => getBasicTextStats(text), [text]);
   const previewThresholds = useMemo(
     () => resolveThresholds(preset, sensitivity),
@@ -400,7 +465,11 @@ export function App() {
       </header>
 
       {/* Mobile-first tab navigation (auto-hidden on >= 768px) */}
-      <nav className="mobile-nav" aria-label="모바일 워크스페이스 탭">
+      <nav
+        className="mobile-nav"
+        aria-label="모바일 워크스페이스 탭"
+        data-keep-focus="true"
+      >
         <div className="mobile-tabs">
           <button
             type="button"
@@ -442,7 +511,6 @@ export function App() {
                 <FileText size={20} color="#1e293b" />
                 <h2 className="card-title">내장 샘플 문서</h2>
               </div>
-              <span className="stage-badge">3종 즉시 체험</span>
             </div>
             <div className="card-body">
               <div className="sample-strip" role="list">
@@ -563,7 +631,6 @@ export function App() {
                 <SlidersHorizontal size={20} color="#1e293b" />
                 <h2 className="card-title">임계치 프리셋 & 민감도</h2>
               </div>
-              <span className="stage-badge emerald">결정론적 기준 적용</span>
             </div>
             <div className="card-body">
               <div
@@ -729,9 +796,17 @@ export function App() {
                 {analysis ? `${analysis.lengthSkew.score.toFixed(1)}점` : '--'}
               </span>
               <span className="kpi-hint">
-                {analysis && analysis.lengthSkew.dominantSectionIndex >= 0
-                  ? `최대 구간 #${analysis.lengthSkew.dominantSectionIndex + 1} (평균 대비 ${analysis.lengthSkew.maxAvgRatio.toFixed(2)}배)`
-                  : `${stats.paragraphCount}개 구간`}
+                {analysis && analysis.lengthSkew.dominantSectionIndex >= 0 ? (
+                  <>
+                    최대{' '}
+                    <strong className="section-ref-bold">
+                      구간 {analysis.lengthSkew.dominantSectionIndex + 1}
+                    </strong>{' '}
+                    (평균 대비 {analysis.lengthSkew.maxAvgRatio.toFixed(2)}배)
+                  </>
+                ) : (
+                  `${stats.paragraphCount}개 구간`
+                )}
               </span>
               {analysis && (
                 <div className="kpi-submetrics tabular-nums">
@@ -888,15 +963,15 @@ export function App() {
         {/* 3. Document Highlight & Diagnostics Section */}
         <section
           className={`section-group ${activeTab !== 'document' ? 'mobile-hidden' : ''}`}
-          aria-label="본문 형광펜 하이라이트 및 진단"
+          aria-label="본문 진단"
         >
-          <div className="section-divider">본문 형광펜 하이라이트 · 진단</div>
+          <div className="section-divider">본문 진단</div>
 
           <div className="card">
             <div className="card-header">
               <div className="card-title-group">
                 <Highlighter size={20} color="#1e293b" />
-                <h2 className="card-title">본문 형광펜 하이라이트</h2>
+                <h2 className="card-title">본문 진단</h2>
               </div>
               <span className="stage-badge amber">
                 마우스 오버 · 터치로 4대 지표 확인
@@ -908,11 +983,10 @@ export function App() {
                   analysis={analysis}
                   focusedSectionIndex={focusedSectionIndex}
                   focusedKeyword={focusedKeyword}
-                  onClearFocus={handleClearFocus}
                 />
               ) : (
                 <div className="placeholder-box">
-                  <strong>본문 하이라이트를 준비하는 중입니다...</strong>
+                  <strong>본문 진단을 준비하는 중입니다...</strong>
                 </div>
               )}
             </div>
@@ -922,9 +996,8 @@ export function App() {
             <div className="card-header">
               <div className="card-title-group">
                 <Sparkles size={20} color="#1e293b" />
-                <h2 className="card-title">규칙 기반 기본 진단</h2>
+                <h2 className="card-title">기본 진단</h2>
               </div>
-              <span className="stage-badge emerald">로컬 즉시 계산</span>
             </div>
             <div className="card-body">
               {analysis ? (
@@ -948,7 +1021,6 @@ export function App() {
                   저장된 MCP · Agent Skill 진단 리포트
                 </h2>
               </div>
-              <span className="stage-badge">data/reports 연동</span>
             </div>
             <div className="card-body">
               <ReportViewer

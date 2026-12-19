@@ -139,4 +139,46 @@ describe('@texttilt/server HTTP API integration (4-1, 4-5)', () => {
     expect(detail.title).toBe('통합 테스트 진단 리포트');
     expect(detail.findings).toHaveLength(1);
   });
+
+  it('deletes a single report and deletes all reports via DELETE /api/reports', async () => {
+    await fetch(`${baseUrl}/api/reports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reportId: 'delete-target-one',
+        title: '개별 삭제 대상',
+        sourceText: SAMPLE_DOCUMENTS[0].content,
+        preset: 'proposal'
+      })
+    });
+    await fetch(`${baseUrl}/api/reports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reportId: 'delete-target-two',
+        title: '전체 삭제 대상',
+        sourceText: SAMPLE_DOCUMENTS[1].content,
+        preset: 'speech'
+      })
+    });
+
+    const singleDel = await fetch(`${baseUrl}/api/reports/delete-target-one`, {
+      method: 'DELETE'
+    });
+    expect(singleDel.status).toBe(200);
+    const singleDelJson = (await singleDel.json()) as { deleted: boolean };
+    expect(singleDelJson.deleted).toBe(true);
+
+    const missingCheck = await fetch(`${baseUrl}/api/reports/delete-target-one`);
+    expect(missingCheck.status).toBe(404);
+
+    const allDel = await fetch(`${baseUrl}/api/reports`, { method: 'DELETE' });
+    expect(allDel.status).toBe(200);
+    const allDelJson = (await allDel.json()) as { deletedCount: number };
+    expect(allDelJson.deletedCount).toBeGreaterThanOrEqual(1);
+
+    const emptyListRes = await fetch(`${baseUrl}/api/reports`);
+    const emptyList = (await emptyListRes.json()) as { reports: unknown[] };
+    expect(emptyList.reports).toHaveLength(0);
+  });
 });
