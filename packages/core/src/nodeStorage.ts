@@ -1,0 +1,235 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type {
+  DiagnosisReport,
+  DiagnosisReportSummary,
+  LocalDocumentDetail,
+  LocalDocumentMeta
+} from './reports.js';
+
+const ALLOWED_DOC_EXTENSIONS = new Set(['.md', '.txt']);
+
+export function getDefaultDataDir(fromDir: string): string {
+  if (process.env.TEXTTILT_DATA_DIR) {
+    return path.resolve(process.env.TEXTTILT_DATA_DIR);
+  }
+  return path.resolve(fromDir, '../../../data');
+}
+
+function assertSafeIdentifier(rawId: string): string {
+  const trimmed = rawId.trim();
+  if (
+    !trimmed ||
+    trimmed.includes('..') ||
+    trimmed.includes('/') ||
+    trimmed.includes('\\') ||
+    trimmed.includes('\0')
+  ) {
+    throw new Error('INVALID_ID');
+  }
+  return trimmed;
+}
+
+export function sanitizeReportId(rawId: string): string {
+  const cleaned = rawId
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9가-힣_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+
+  return cleaned || `report-${Date.now()}`;
+}
+
+export function createLocalStorage(dataDir: string) {
+  const documentsDir = path.join(dataDir, 'documents');
+  const reportsDir = path.join(dataDir, 'reports');
+
+  async function ensureDirs() {
+    await fs.mkdir(documentsDir, { recursive: true });
+    await fs.mkdir(reportsDir, { recursive: true });
+  }
+
+  async function listDocuments(): Promise<LocalDocumentMeta[]> {
+    await ensureDirs();
+    const entries = await fs.readdir(documentsDir, { withFileTypes: true });
+    const docs: LocalDocumentMeta[] = [];
+
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const ext = path.extname(entry.name).toLowerCase();
+      if (!ALLOWED_DOC_EXTENSIONS.has(ext)) continue;
+
+      const fullPath = path.join(documentsDir, entry.name);
+      const [stat, content] = await Promise.all([
+        fs.stat(fullPath),
+        fs.readFile(fullPath, 'utf8')
+      ]);
+
+      const firstLine =
+        content
+          .replace(/\r\n/g, '\n')
+          .split('\n')
+          .find((l) => l.trim().length > 0)
+          ?.replace(/^#+\s*/, '')
+          .trim() ?? entry.name;
+
+      docs.push({
+        id: entry.name,
+        filename: entry.name,
+        title: firstLine.slice(0, 48),
+        sizeBytes: stat.size,
+        updatedAt: stat.mtime.toISOString(),
+        preview: content.replace(/\s+/g, ' ').trim().slice(0, 110)
+      });
+    }
+
+    return docs.sort((a, b) => a.filename.localeCompare(b.filename));
+  }
+
+  async function readDocument(id: string): Promise<LocalDocumentDetail | null> {
+    await ensureDirs();
+    const safeId = assertSafeIdentifier(id);
+
+    const candidates = [safeId];
+    if (!path.extname(safeId)) {
+      candidates.push(`${safeId}.md`, `${safeId}.txt`);
+    }
+
+    for (const filename of candidates) {
+      const ext = path.extname(filename).toLowerCase();
+      if (!ALLOWED_DOC_EXTENSIONS.has(ext)) continue;
+      const fullPath = path.join(documentsDir, filename);
+      try {
+        const [stat, content] = await Promise.all([
+          fs.stat(fullPath),
+          fs.readFile(fullPath, 'utf8')
+        ]);
+        const firstLine =
+          content
+            .replace(/\r\n/g, '\n')
+            .split('\n')
+            .find((l) => l.trim().length > 0)
+            ?.replace(/^#+\s*/, '')
+            .trim() ?? filename;
+
+        return {
+          id: filename,
+          filename,
+          title: firstLine.slice(0, 48),
+          sizeBytes: stat.size,
+          updatedAt: stat.mtime.toISOString(),
+          preview: content.replace(/\s+/g, ' ').trim().slice(0, 110),
+          content
+        };
+      } catch {
+        // try next candidate
+      }
+    }
+
+    return null;
+  }
+
+  async function saveDocument(
+    filename: string,
+    content: string
+  ): Promise<LocalDocumentDetail> {
+    await ensureDirs();
+    const safeName = assertSafeIdentifier(filename);
+    const ext = path.extname(safeName).toLowerCase();
+    const finalName = ALLOWED_DOC_EXTENSIONS.has(ext)
+      ? safeName
+      : `${safeName}.md`;
+
+    const fullPath = path.join(documentsDir, finalName);
+    await fs.writeFile(fullPath, content, 'utf8');
+    const detail = await readDocument(finalName);
+    if (!detail) {
+      throw new Error('FAILED_TO_READ_SAVED_DOCUMENT');
+    }
+    return detail;
+  }
+
+  async function listReports(): Promise<DiagnosisReportSummary[]> {
+    await ensureDirs();
+    const entries = await fs.readdir(reportsDir, { withFileTypes: true });
+    const summaries: DiagnosisReportSummary[] = [];
+
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+      const fullPath = path.join(reportsDir, entry.name);
+      try {
+        const raw = await fs.readFile(fullPath, 'utf8');
+        const report = JSON.parse(raw) as DiagnosisReport;
+        if (!report.reportId || !report.analysis?.summary) continue;
+
+        summaries.push({
+          reportId: report.reportId,
+          title: report.title,
+          sourceDocumentId: report.sourceDocumentId,
+          sourceType: report.sourceType,
+          createdAt: report.createdAt,
+          preset: report.preset,
+          overallTiltScore: report.analysis.summary.overallTiltScore,
+          grade: report.analysis.summary.grade,
+          status: report.analysis.summary.status,
+          findingCount: report.findings?.length ?? 0
+        });
+      } catch {
+        // skip malformed json
+      }
+    }
+
+    return summaries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async function readReport(reportId: string): Promise<DiagnosisReport | null> {
+    await ensureDirs();
+    const safeId = assertSafeIdentifier(reportId);
+    const filename = safeId.endsWith('.json') ? safeId : `${safeId}.json`;
+    const fullPath = path.join(reportsDir, filename);
+
+    try {
+      const raw = await fs.readFile(fullPath, 'utf8');
+      return JSON.parse(raw) as DiagnosisReport;
+    } catch {
+      return null;
+    }
+  }
+
+  async function saveReport(report: DiagnosisReport): Promise<DiagnosisReport> {
+    await ensureDirs();
+    const safeId = sanitizeReportId(report.reportId);
+    const normalizedReport: DiagnosisReport = {
+      ...report,
+      reportId: safeId,
+      createdAt: report.createdAt || new Date().toISOString(),
+      preserveConstraint: {
+        rewriteEntireDocument: false,
+        note:
+          report.preserveConstraint?.note ||
+          '원문을 자동 대필하지 않고 결정론적 기울기 지표 기반 수정 방향만 제시합니다.'
+      }
+    };
+
+    const fullPath = path.join(reportsDir, `${safeId}.json`);
+    await fs.writeFile(
+      fullPath,
+      `${JSON.stringify(normalizedReport, null, 2)}\n`,
+      'utf8'
+    );
+    return normalizedReport;
+  }
+
+  return {
+    dataDir,
+    documentsDir,
+    reportsDir,
+    listDocuments,
+    readDocument,
+    saveDocument,
+    listReports,
+    readReport,
+    saveReport
+  };
+}

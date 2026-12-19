@@ -22,6 +22,15 @@ export {
   type DeterministicFinding,
   type MetricCategoryId
 } from './diagnosis.js';
+export {
+  createDeterministicSnapshotReport,
+  type DiagnosisReport,
+  type DiagnosisReportSummary,
+  type LocalDocumentDetail,
+  type LocalDocumentMeta,
+  type SkillFinding,
+  type SkillTargetType
+} from './reports.js';
 
 /**
  * 1단계 기본 분량 미리보기 계산 (결정론적)

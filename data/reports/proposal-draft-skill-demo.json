@@ -1,0 +1,518 @@
+{
+  "reportId": "proposal-draft-skill-demo",
+  "title": "캠퍼스 일정 도우미 기획서 — Agent Skill 구조 진단",
+  "sourceDocumentId": "proposal-draft.md",
+  "sourceType": "agent_skill",
+  "createdAt": "2026-12-19T06:37:48.403Z",
+  "preset": "proposal",
+  "sensitivity": 50,
+  "sourceText": "1. 프로젝트 배경\n대학생은 학기 중 강의, 과제, 팀플 일정이 여러 앱에 흩어져 있어 중요한 마감일을 자주 놓친다. 기존 캘린더 앱은 수동 입력 비중이 커서 학기 초에만 쓰고 곧 방치되는 문제가 있다.\n\n2. 핵심 기능 및 자동화 구조\n본 서비스는 캠퍼스 일정 자동화 엔진을 중심으로 설계한다. 일정 자동화 엔진은 LMS 공지, 이메일, 메신저 텍스트에서 마감일을 추출해 일정 자동화 파이프라인으로 보낸다. 일정 자동화 파이프라인은 추출된 일정의 우선순위를 계산하고, 계산된 일정 자동화 결과를 사용자의 주간 타임라인에 배치한다. 또한 일정 자동화 규칙을 사용자가 직접 커스터마이징할 수 있으며, 커스터마이징된 일정 자동화 규칙은 팀플 캘린더와도 동기화된다. 만약 강의 계획서가 수정되면 일정 자동화 모듈이 변경 내역을 즉시 감지하고, 감지된 변경 내역을 다시 일정 자동화 알림 큐에 적재해 푸시 알림을 발송한다. 특히 시험 기간에는 일정 자동화 알고리즘이 복습 블록을 자동으로 쪼개어 배치하고, 과부하가 감지되면 일정 자동화 리포트를 생성해 일정 재조정을 권고한다. 이렇게 반복되는 일정 자동화 흐름을 하나의 대시보드에서 통합 제어함으로써 사용자는 수동 관리 부담을 줄일 수 있다.\n\n3. 기대 효과\n학생의 마감 누락률을 낮추고 주간 학습 계획을 안정적으로 유지할 수 있다.\n\n4. 향후 일정\n2주 안에 MVP 프로토타입을 완성하고 교내 20명을 대상으로 사용성 테스트를 진행한다.\n",
+  "analysis": {
+    "preset": "proposal",
+    "sensitivity": 50,
+    "thresholds": {
+      "sectionSkewWarning": 1.55,
+      "sectionSkewCritical": 2.1,
+      "keywordRateWarning": 0.045,
+      "keywordRateCritical": 0.075,
+      "keywordClusterWarning": 0.72,
+      "keywordClusterCritical": 0.88,
+      "endingRunWarning": 3,
+      "endingRunCritical": 5,
+      "lengthCvWarning": 0.25
+    },
+    "summary": {
+      "overallTiltScore": 65.8,
+      "grade": "편중 경고",
+      "status": "critical",
+      "totalChars": 720,
+      "totalCharsNoSpaces": 539,
+      "totalWords": 178,
+      "totalSentences": 11,
+      "totalSections": 4,
+      "warningCount": 0,
+      "criticalCount": 4
+    },
+    "lengthSkew": {
+      "score": 100,
+      "status": "critical",
+      "sectionCount": 4,
+      "meanSectionChars": 134.8,
+      "maxAvgRatio": 2.783,
+      "dominantSectionIndex": 1,
+      "flaggedSectionCount": 1,
+      "sections": [
+        {
+          "index": 0,
+          "label": "구간 1 · 1. 프로젝트 배경",
+          "text": "1. 프로젝트 배경\n대학생은 학기 중 강의, 과제, 팀플 일정이 여러 앱에 흩어져 있어 중요한 마감일을 자주 놓친다. 기존 캘린더 앱은 수동 입력 비중이 커서 학기 초에만 쓰고 곧 방치되는 문제가 있다.",
+          "charCount": 113,
+          "charCountNoSpaces": 82,
+          "wordCount": 32,
+          "sentenceCount": 2,
+          "shareRatio": 0.152,
+          "avgRatio": 0.609,
+          "status": "normal",
+          "startOffset": 0,
+          "endOffset": 113
+        },
+        {
+          "index": 1,
+          "label": "구간 2 · 2. 핵심 기능 및 자동화 구조",
+          "text": "2. 핵심 기능 및 자동화 구조\n본 서비스는 캠퍼스 일정 자동화 엔진을 중심으로 설계한다. 일정 자동화 엔진은 LMS 공지, 이메일, 메신저 텍스트에서 마감일을 추출해 일정 자동화 파이프라인으로 보낸다. 일정 자동화 파이프라인은 추출된 일정의 우선순위를 계산하고, 계산된 일정 자동화 결과를 사용자의 주간 타임라인에 배치한다. 또한 일정 자동화 규칙을 사용자가 직접 커스터마이징할 수 있으며, 커스터마이징된 일정 자동화 규칙은 팀플 캘린더와도 동기화된다. 만약 강의 계획서가 수정되면 일정 자동화 모듈이 변경 내역을 즉시 감지하고, 감지된 변경 내역을 다시 일정 자동화 알림 큐에 적재해 푸시 알림을 발송한다. 특히 시험 기간에는 일정 자동화 알고리즘이 복습 블록을 자동으로 쪼개어 배치하고, 과부하가 감지되면 일정 자동화 리포트를 생성해 일정 재조정을 권고한다. 이렇게 반복되는 일정 자동화 흐름을 하나의 대시보드에서 통합 제어함으로써 사용자는 수동 관리 부담을 줄일 수 있다.",
+          "charCount": 492,
+          "charCountNoSpaces": 375,
+          "wordCount": 118,
+          "sentenceCount": 7,
+          "shareRatio": 0.696,
+          "avgRatio": 2.783,
+          "status": "critical",
+          "startOffset": 115,
+          "endOffset": 607
+        },
+        {
+          "index": 2,
+          "label": "구간 3 · 3. 기대 효과",
+          "text": "3. 기대 효과\n학생의 마감 누락률을 낮추고 주간 학습 계획을 안정적으로 유지할 수 있다.",
+          "charCount": 50,
+          "charCountNoSpaces": 37,
+          "wordCount": 14,
+          "sentenceCount": 1,
+          "shareRatio": 0.069,
+          "avgRatio": 0.275,
+          "status": "normal",
+          "startOffset": 609,
+          "endOffset": 659
+        },
+        {
+          "index": 3,
+          "label": "구간 4 · 4. 향후 일정",
+          "text": "4. 향후 일정\n2주 안에 MVP 프로토타입을 완성하고 교내 20명을 대상으로 사용성 테스트를 진행한다.",
+          "charCount": 58,
+          "charCountNoSpaces": 45,
+          "wordCount": 14,
+          "sentenceCount": 1,
+          "shareRatio": 0.083,
+          "avgRatio": 0.334,
+          "status": "normal",
+          "startOffset": 661,
+          "endOffset": 719
+        }
+      ]
+    },
+    "repetition": {
+      "score": 64.5,
+      "status": "critical",
+      "totalContentTokens": 157,
+      "uniqueContentTokens": 115,
+      "ttr": 0.732,
+      "mattr": 0.771,
+      "flaggedKeywordCount": 2,
+      "clusteredKeywordCount": 3,
+      "keywords": [
+        {
+          "term": "일정",
+          "surfaceForms": [
+            "일정",
+            "일정의",
+            "일정이"
+          ],
+          "count": 16,
+          "rate": 0.102,
+          "sectionCounts": [
+            1,
+            14,
+            0,
+            1
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 0.875,
+          "repetitionStatus": "critical",
+          "clusterStatus": "warning",
+          "status": "critical"
+        },
+        {
+          "term": "자동화",
+          "surfaceForms": [
+            "자동화"
+          ],
+          "count": 13,
+          "rate": 0.083,
+          "sectionCounts": [
+            0,
+            13,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 1,
+          "repetitionStatus": "critical",
+          "clusterStatus": "critical",
+          "status": "critical"
+        },
+        {
+          "term": "사용자",
+          "surfaceForms": [
+            "사용자가",
+            "사용자는",
+            "사용자의"
+          ],
+          "count": 3,
+          "rate": 0.019,
+          "sectionCounts": [
+            0,
+            3,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 1,
+          "repetitionStatus": "normal",
+          "clusterStatus": "critical",
+          "status": "critical"
+        },
+        {
+          "term": "강의",
+          "surfaceForms": [
+            "강의"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 0,
+          "maxSectionShare": 0.5,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "규칙",
+          "surfaceForms": [
+            "규칙은",
+            "규칙을"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 1,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "내역",
+          "surfaceForms": [
+            "내역을"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 1,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "마감일",
+          "surfaceForms": [
+            "마감일을"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 0,
+          "maxSectionShare": 0.5,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "변경",
+          "surfaceForms": [
+            "변경"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 1,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "수동",
+          "surfaceForms": [
+            "수동"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 0,
+          "maxSectionShare": 0.5,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "알림",
+          "surfaceForms": [
+            "알림",
+            "알림을"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 1,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "엔진",
+          "surfaceForms": [
+            "엔진은",
+            "엔진을"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 1,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        },
+        {
+          "term": "주간",
+          "surfaceForms": [
+            "주간"
+          ],
+          "count": 2,
+          "rate": 0.013,
+          "sectionCounts": [
+            0,
+            1,
+            1,
+            0
+          ],
+          "dominantSectionIndex": 1,
+          "maxSectionShare": 0.5,
+          "repetitionStatus": "normal",
+          "clusterStatus": "normal",
+          "status": "normal"
+        }
+      ]
+    },
+    "monotony": {
+      "score": 12.9,
+      "status": "normal",
+      "sentenceCount": 11,
+      "meanSentenceChars": 46.1,
+      "stdDevSentenceChars": 12.8,
+      "lengthCv": 0.278,
+      "lowVarianceWarning": false,
+      "endingRuns": [],
+      "flaggedSentenceIndices": []
+    },
+    "sentences": [
+      {
+        "sentenceIndex": 0,
+        "sectionIndex": 0,
+        "text": "대학생은 학기 중 강의, 과제, 팀플 일정이 여러 앱에 흩어져 있어 중요한 마감일을 자주 놓친다.",
+        "charCount": 54,
+        "charCountNoSpaces": 40,
+        "wordCount": 15,
+        "endingPattern": "~다",
+        "startOffset": 11,
+        "endOffset": 65
+      },
+      {
+        "sentenceIndex": 1,
+        "sectionIndex": 0,
+        "text": "기존 캘린더 앱은 수동 입력 비중이 커서 학기 초에만 쓰고 곧 방치되는 문제가 있다.",
+        "charCount": 47,
+        "charCountNoSpaces": 34,
+        "wordCount": 14,
+        "endingPattern": "~있다",
+        "startOffset": 66,
+        "endOffset": 113
+      },
+      {
+        "sentenceIndex": 2,
+        "sectionIndex": 1,
+        "text": "본 서비스는 캠퍼스 일정 자동화 엔진을 중심으로 설계한다.",
+        "charCount": 32,
+        "charCountNoSpaces": 25,
+        "wordCount": 8,
+        "endingPattern": "~한다",
+        "startOffset": 133,
+        "endOffset": 165
+      },
+      {
+        "sentenceIndex": 3,
+        "sectionIndex": 1,
+        "text": "일정 자동화 엔진은 LMS 공지, 이메일, 메신저 텍스트에서 마감일을 추출해 일정 자동화 파이프라인으로 보낸다.",
+        "charCount": 62,
+        "charCountNoSpaces": 49,
+        "wordCount": 14,
+        "endingPattern": "~다",
+        "startOffset": 166,
+        "endOffset": 228
+      },
+      {
+        "sentenceIndex": 4,
+        "sectionIndex": 1,
+        "text": "일정 자동화 파이프라인은 추출된 일정의 우선순위를 계산하고, 계산된 일정 자동화 결과를 사용자의 주간 타임라인에 배치한다.",
+        "charCount": 68,
+        "charCountNoSpaces": 54,
+        "wordCount": 15,
+        "endingPattern": "~한다",
+        "startOffset": 229,
+        "endOffset": 297
+      },
+      {
+        "sentenceIndex": 5,
+        "sectionIndex": 1,
+        "text": "또한 일정 자동화 규칙을 사용자가 직접 커스터마이징할 수 있으며, 커스터마이징된 일정 자동화 규칙은 팀플 캘린더와도 동기화된다.",
+        "charCount": 71,
+        "charCountNoSpaces": 56,
+        "wordCount": 16,
+        "endingPattern": "~된다",
+        "startOffset": 298,
+        "endOffset": 369
+      },
+      {
+        "sentenceIndex": 6,
+        "sectionIndex": 1,
+        "text": "만약 강의 계획서가 수정되면 일정 자동화 모듈이 변경 내역을 즉시 감지하고, 감지된 변경 내역을 다시 일정 자동화 알림 큐에 적재해 푸시 알림을 발송한다.",
+        "charCount": 86,
+        "charCountNoSpaces": 64,
+        "wordCount": 23,
+        "endingPattern": "~한다",
+        "startOffset": 370,
+        "endOffset": 456
+      },
+      {
+        "sentenceIndex": 7,
+        "sectionIndex": 1,
+        "text": "특히 시험 기간에는 일정 자동화 알고리즘이 복습 블록을 자동으로 쪼개어 배치하고, 과부하가 감지되면 일정 자동화 리포트를 생성해 일정 재조정을 권고한다.",
+        "charCount": 85,
+        "charCountNoSpaces": 66,
+        "wordCount": 20,
+        "endingPattern": "~한다",
+        "startOffset": 457,
+        "endOffset": 542
+      },
+      {
+        "sentenceIndex": 8,
+        "sectionIndex": 1,
+        "text": "이렇게 반복되는 일정 자동화 흐름을 하나의 대시보드에서 통합 제어함으로써 사용자는 수동 관리 부담을 줄일 수 있다.",
+        "charCount": 64,
+        "charCountNoSpaces": 49,
+        "wordCount": 16,
+        "endingPattern": "~있다",
+        "startOffset": 543,
+        "endOffset": 607
+      },
+      {
+        "sentenceIndex": 9,
+        "sectionIndex": 2,
+        "text": "학생의 마감 누락률을 낮추고 주간 학습 계획을 안정적으로 유지할 수 있다.",
+        "charCount": 41,
+        "charCountNoSpaces": 31,
+        "wordCount": 11,
+        "endingPattern": "~있다",
+        "startOffset": 618,
+        "endOffset": 659
+      },
+      {
+        "sentenceIndex": 10,
+        "sectionIndex": 3,
+        "text": "2주 안에 MVP 프로토타입을 완성하고 교내 20명을 대상으로 사용성 테스트를 진행한다.",
+        "charCount": 49,
+        "charCountNoSpaces": 39,
+        "wordCount": 11,
+        "endingPattern": "~한다",
+        "startOffset": 670,
+        "endOffset": 719
+      }
+    ]
+  },
+  "overallDiagnosis": "전체 기울기 점수 65.8점(편중 경고)입니다. 구간 #2에 전체 분량의 69.6%(평균 대비 2.78배)가 몰려 있고 \"일정\"·\"자동화\" 키워드가 반복·집중되어 중반부 가독성이 떨어집니다.",
+  "findings": [
+    {
+      "sectionIndex": 1,
+      "targetType": "length_skew",
+      "metricLabel": "구간 분량 편중",
+      "severity": "critical",
+      "metricEvidence": "구간 #2가 전체 문서의 69.6%(375자)로 평균 대비 2.78배 (심각 기준 2.10배 초과)",
+      "revisionGuide": "2번 섹션을 \"2-1. 일정 추출 파이프라인\", \"2-2. 사용자 규칙·팀플 동기화\", \"2-3. 변경 감지·시험 기간 재배치\" 3개 하위 문단으로 분할해 전후 섹션과 호흡 균형을 맞추세요."
+    },
+    {
+      "sectionIndex": 1,
+      "keywordTerm": "일정",
+      "targetType": "keyword_cluster",
+      "metricLabel": "반복 · 어휘 다양성",
+      "severity": "critical",
+      "metricEvidence": "\"일정\" 16회 출현(10.2%), 이 중 88%가 구간 #2에 집중 쏠림",
+      "revisionGuide": "연속 문장에 반복되는 \"일정 자동화 ~\" 복합 명사를 문맥에 맞게 \"마감 추출 엔진\", \"주간 타임라인\", \"알림 큐\", \"복습 블록\" 등으로 구체화해 중복 수식을 줄이세요."
+    },
+    {
+      "sectionIndex": 1,
+      "keywordTerm": "자동화",
+      "targetType": "keyword_repetition",
+      "metricLabel": "반복 · 어휘 다양성",
+      "severity": "critical",
+      "metricEvidence": "\"자동화\" 13회 출현(8.3%, 심각 기준 7.5% 초과)",
+      "revisionGuide": "모든 모듈명 앞의 \"자동화\" 수식어를 첫 도입부 정의 1회로 압축하고 이후 문장에서는 각 모듈의 고유 동작(추출·계산·동기화·감지)으로 표현을 분산하세요."
+    }
+  ],
+  "preserveConstraint": {
+    "rewriteEntireDocument": false,
+    "note": "원문 전체 대필 금지 준수 — texttilt-diagnose Skill이 임계치 초과 구간 수정 가이드만 생성"
+  }
+}

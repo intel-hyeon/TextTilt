@@ -1300,6 +1300,223 @@ input {
   color: #047857;
 }
 
+/* ===========================
+   Stage 4: Local Documents & MCP/Skill Report Viewer
+   =========================== */
+.local-docs-block {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--slate-100);
+}
+
+.local-docs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--slate-600);
+}
+
+.report-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.report-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-primary-navy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: none;
+  background: var(--navy-900);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primary-navy:hover:not(:disabled) {
+  background: var(--navy-800);
+}
+
+.btn-primary-navy:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.report-notice {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid var(--emerald-100);
+  color: #065f46;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.report-error {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--coral-50);
+  border: 1px solid var(--coral-100);
+  color: var(--coral-600);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.report-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.report-list-item {
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--slate-200);
+  background: var(--slate-50);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.report-list-item:hover {
+  border-color: var(--slate-400);
+  background: #ffffff;
+}
+
+.report-list-item.selected {
+  border-color: var(--navy-900);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+}
+
+.report-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.report-source-badge.skill {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.report-source-badge.snapshot {
+  background: var(--slate-200);
+  color: var(--slate-700);
+}
+
+.report-item-score {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--navy-900);
+}
+
+.report-item-title {
+  font-size: 0.96rem;
+  color: var(--navy-900);
+}
+
+.report-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.8rem;
+  color: var(--slate-500);
+}
+
+.report-detail {
+  padding: 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--slate-200);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.report-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.preserve-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--emerald-100);
+  color: var(--emerald-600);
+}
+
+.report-detail-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--navy-900);
+}
+
+.report-overall-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--navy-900);
+  color: #f8fafc;
+}
+
+.report-overall-box strong {
+  display: block;
+  font-size: 0.82rem;
+  color: #fde68a;
+  margin-bottom: 4px;
+}
+
+.report-overall-box p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+
 /* Sample Selector Chips */
 .sample-strip {
   display: flex;

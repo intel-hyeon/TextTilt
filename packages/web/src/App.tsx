@@ -3,7 +3,9 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Bot,
   FileText,
+  FolderOpen,
   Grid2x2,
   Highlighter,
   RefreshCw,
@@ -22,13 +24,18 @@ import {
   resolveThresholds,
   type AnalysisResult,
   type DeterministicFinding,
+  type DiagnosisReport,
   type HealthResponse,
+  type LocalDocumentDetail,
+  type LocalDocumentMeta,
   type PresetId,
-  type SeverityLevel
+  type SeverityLevel,
+  type SkillFinding
 } from '@texttilt/core';
 import { BasicDiagnosisPanel } from './components/BasicDiagnosisPanel.js';
 import { HighlightViewer } from './components/HighlightViewer.js';
 import { KeywordHeatmap } from './components/KeywordHeatmap.js';
+import { ReportViewer } from './components/ReportViewer.js';
 import { SectionSkewChart } from './components/SectionSkewChart.js';
 
 type MobileTab = 'input' | 'metrics' | 'document';
@@ -80,6 +87,9 @@ export function App() {
   );
   const [focusedKeyword, setFocusedKeyword] = useState<string | null>(null);
 
+  const [localDocs, setLocalDocs] = useState<LocalDocumentMeta[]>([]);
+  const [activeLocalDocId, setActiveLocalDocId] = useState<string | null>(null);
+
   const checkServerHealth = useCallback(async () => {
     setServerStatus('checking');
     try {
@@ -99,6 +109,21 @@ export function App() {
   useEffect(() => {
     void checkServerHealth();
   }, [checkServerHealth]);
+
+  const fetchLocalDocs = useCallback(async () => {
+    try {
+      const response = await fetch('/api/documents', { cache: 'no-store' });
+      if (!response.ok) return;
+      const data = (await response.json()) as { documents: LocalDocumentMeta[] };
+      setLocalDocs(data.documents);
+    } catch {
+      // ignore if server offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchLocalDocs();
+  }, [fetchLocalDocs]);
 
   const runAnalysis = useCallback(
     async (
@@ -210,20 +235,74 @@ export function App() {
     const sample = SAMPLE_DOCUMENTS.find((doc) => doc.id === sampleId);
     if (!sample) return;
     setSelectedSampleId(sample.id);
+    setActiveLocalDocId(null);
     setPreset(sample.preset);
     setText(sample.content);
     setFocusedSectionIndex(null);
     setFocusedKeyword(null);
   };
 
+  const handleLoadLocalDoc = async (docId: string) => {
+    try {
+      const response = await fetch(`/api/documents/${encodeURIComponent(docId)}`, {
+        cache: 'no-store'
+      });
+      if (!response.ok) return;
+      const detail = (await response.json()) as LocalDocumentDetail;
+      setSelectedSampleId(null);
+      setActiveLocalDocId(detail.id);
+      if (detail.filename.includes('speech')) setPreset('speech');
+      else if (detail.filename.includes('report')) setPreset('report');
+      else setPreset('proposal');
+      setText(detail.content);
+      setFocusedSectionIndex(null);
+      setFocusedKeyword(null);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleLoadReportSource = useCallback((report: DiagnosisReport) => {
+    setSelectedSampleId(null);
+    setActiveLocalDocId(report.sourceDocumentId);
+    setPreset(report.preset);
+    setSensitivity(report.sensitivity);
+    setText(report.sourceText);
+    setFocusedSectionIndex(null);
+    setFocusedKeyword(null);
+    setActiveTab('document');
+  }, []);
+
+  const handleJumpToSkillFinding = useCallback(
+    (report: DiagnosisReport, finding: SkillFinding) => {
+      if (text !== report.sourceText) {
+        setSelectedSampleId(null);
+        setActiveLocalDocId(report.sourceDocumentId);
+        setPreset(report.preset);
+        setSensitivity(report.sensitivity);
+        setText(report.sourceText);
+      }
+      setFocusedKeyword(finding.keywordTerm ?? null);
+      if (finding.sectionIndex !== undefined) {
+        setFocusedSectionIndex(finding.sectionIndex);
+        scrollToSection(finding.sectionIndex);
+      } else {
+        setActiveTab('document');
+      }
+    },
+    [scrollToSection, text]
+  );
+
   const handleTextChange = (nextValue: string) => {
     setText(nextValue);
     setSelectedSampleId(null);
+    setActiveLocalDocId(null);
   };
 
   const handleClear = () => {
     setText('');
     setSelectedSampleId(null);
+    setActiveLocalDocId(null);
     setFocusedSectionIndex(null);
     setFocusedKeyword(null);
   };
@@ -386,6 +465,35 @@ export function App() {
                   <strong>{selectedSample.title}</strong> —{' '}
                   {selectedSample.description}
                 </p>
+              )}
+
+              {localDocs.length > 0 && (
+                <div className="local-docs-block">
+                  <div className="local-docs-header">
+                    <span>
+                      <FolderOpen
+                        size={14}
+                        style={{ verticalAlign: 'middle', marginRight: 5 }}
+                      />
+                      로컬 파일 불러오기 (data/documents)
+                    </span>
+                    <span className="tabular-nums">{localDocs.length}개 파일</span>
+                  </div>
+                  <div className="sample-strip" role="list">
+                    {localDocs.map((doc) => (
+                      <button
+                        key={doc.id}
+                        type="button"
+                        className={`sample-chip ${
+                          activeLocalDocId === doc.id ? 'selected' : ''
+                        }`}
+                        onClick={() => void handleLoadLocalDoc(doc.id)}
+                      >
+                        <span>{doc.filename}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -816,7 +924,7 @@ export function App() {
                 <Sparkles size={20} color="#1e293b" />
                 <h2 className="card-title">규칙 기반 기본 진단</h2>
               </div>
-              <span className="stage-badge">4단계에서 Skill 리포트 뷰어 추가</span>
+              <span className="stage-badge emerald">로컬 즉시 계산</span>
             </div>
             <div className="card-body">
               {analysis ? (
@@ -829,6 +937,36 @@ export function App() {
                   <strong>진단 항목을 계산하는 중입니다...</strong>
                 </div>
               )}
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-header">
+              <div className="card-title-group">
+                <Bot size={20} color="#1e293b" />
+                <h2 className="card-title">
+                  저장된 MCP · Agent Skill 진단 리포트
+                </h2>
+              </div>
+              <span className="stage-badge">data/reports 연동</span>
+            </div>
+            <div className="card-body">
+              <ReportViewer
+                currentText={text}
+                currentPreset={preset}
+                currentSensitivity={sensitivity}
+                currentSourceDocId={
+                  activeLocalDocId ?? selectedSampleId ?? 'direct-input'
+                }
+                currentTitle={
+                  selectedSample?.title ??
+                  activeLocalDocId ??
+                  `직접 입력 분석 (${PRESET_DEFINITIONS[preset].label})`
+                }
+                currentAnalysis={analysis}
+                onLoadReportSource={handleLoadReportSource}
+                onJumpToSkillFinding={handleJumpToSkillFinding}
+              />
             </div>
           </div>
         </section>
