@@ -7,7 +7,6 @@ import {
   FolderOpen,
   RefreshCw,
   Save,
-  ShieldCheck,
   Trash2
 } from 'lucide-react';
 import type {
@@ -359,10 +358,6 @@ export function ReportViewer({
                       {selectedReport.sourceType === 'agent_skill'
                         ? 'Agent Skill (texttilt-diagnose)'
                         : '결정론적 스냅샷'}
-                    </span>
-                    <span className="preserve-badge">
-                      <ShieldCheck size={13} />
-                      원문 전체 대필 금지 준수
                     </span>
                   </div>
                   <h3 className="report-detail-title">{selectedReport.title}</h3>
