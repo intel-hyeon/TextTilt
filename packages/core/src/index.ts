@@ -17,6 +17,11 @@ export {
   splitSentences
 } from './tokenizer.js';
 export { analyzeText } from './analyzer.js';
+export {
+  buildDeterministicFindings,
+  type DeterministicFinding,
+  type MetricCategoryId
+} from './diagnosis.js';
 
 /**
  * 1단계 기본 분량 미리보기 계산 (결정론적)

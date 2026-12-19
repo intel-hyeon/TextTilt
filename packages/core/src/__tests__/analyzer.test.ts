@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SAMPLE_DOCUMENTS,
   analyzeText,
+  buildDeterministicFindings,
   extractContentTokens,
   extractEndingPattern,
   resolveThresholds,
@@ -132,5 +133,21 @@ describe('@texttilt/core deterministic analysis engine (2-2 ~ 2-5, 2-7)', () => 
     const speechBase = resolveThresholds('speech', 50);
     const reportBase = resolveThresholds('report', 50);
     expect(speechBase.sectionSkewWarning).toBeLessThan(reportBase.sectionSkewWarning);
+  });
+
+  it('builds prioritized deterministic diagnosis findings without rewriting text', () => {
+    const proposal = SAMPLE_DOCUMENTS.find((d) => d.id === 'sample-proposal')!;
+    const analysis = analyzeText(proposal.content, {
+      preset: 'proposal',
+      sensitivity: 50
+    });
+    const findings = buildDeterministicFindings(analysis);
+
+    expect(findings.length).toBeGreaterThanOrEqual(3);
+    expect(findings[0].severity).toBe('critical');
+    expect(findings.some((f) => f.metricCategory === 'length_skew')).toBe(true);
+    expect(
+      findings.some((f) => f.metricCategory === 'repetition_diversity')
+    ).toBe(true);
   });
 });

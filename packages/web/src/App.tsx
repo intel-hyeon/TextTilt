@@ -21,10 +21,15 @@ import {
   getBasicTextStats,
   resolveThresholds,
   type AnalysisResult,
+  type DeterministicFinding,
   type HealthResponse,
   type PresetId,
   type SeverityLevel
 } from '@texttilt/core';
+import { BasicDiagnosisPanel } from './components/BasicDiagnosisPanel.js';
+import { HighlightViewer } from './components/HighlightViewer.js';
+import { KeywordHeatmap } from './components/KeywordHeatmap.js';
+import { SectionSkewChart } from './components/SectionSkewChart.js';
 
 type MobileTab = 'input' | 'metrics' | 'document';
 type ServerStatus = 'checking' | 'online' | 'offline';
@@ -69,6 +74,11 @@ export function App() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+
+  const [focusedSectionIndex, setFocusedSectionIndex] = useState<number | null>(
+    null
+  );
+  const [focusedKeyword, setFocusedKeyword] = useState<string | null>(null);
 
   const checkServerHealth = useCallback(async () => {
     setServerStatus('checking');
@@ -141,6 +151,50 @@ export function App() {
     };
   }, [text, preset, sensitivity, runAnalysis]);
 
+  const scrollToSection = useCallback((sectionIndex: number) => {
+    setActiveTab('document');
+    window.setTimeout(() => {
+      const target = document.getElementById(`tilt-section-${sectionIndex}`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 40);
+  }, []);
+
+  const handleSelectSectionFromChart = useCallback(
+    (sectionIndex: number) => {
+      setFocusedSectionIndex(sectionIndex);
+      setFocusedKeyword(null);
+      scrollToSection(sectionIndex);
+    },
+    [scrollToSection]
+  );
+
+  const handleSelectKeywordCell = useCallback(
+    (keywordTerm: string, sectionIndex: number) => {
+      setFocusedKeyword(keywordTerm);
+      setFocusedSectionIndex(sectionIndex);
+      scrollToSection(sectionIndex);
+    },
+    [scrollToSection]
+  );
+
+  const handleJumpToFinding = useCallback(
+    (finding: DeterministicFinding) => {
+      setFocusedKeyword(finding.keywordTerm ?? null);
+      if (finding.sectionIndex !== undefined) {
+        setFocusedSectionIndex(finding.sectionIndex);
+        scrollToSection(finding.sectionIndex);
+      } else {
+        setActiveTab('document');
+      }
+    },
+    [scrollToSection]
+  );
+
+  const handleClearFocus = useCallback(() => {
+    setFocusedSectionIndex(null);
+    setFocusedKeyword(null);
+  }, []);
+
   const stats = useMemo(() => getBasicTextStats(text), [text]);
   const previewThresholds = useMemo(
     () => resolveThresholds(preset, sensitivity),
@@ -158,6 +212,8 @@ export function App() {
     setSelectedSampleId(sample.id);
     setPreset(sample.preset);
     setText(sample.content);
+    setFocusedSectionIndex(null);
+    setFocusedKeyword(null);
   };
 
   const handleTextChange = (nextValue: string) => {
@@ -168,6 +224,8 @@ export function App() {
   const handleClear = () => {
     setText('');
     setSelectedSampleId(null);
+    setFocusedSectionIndex(null);
+    setFocusedKeyword(null);
   };
 
   const statusLabel =
@@ -183,8 +241,6 @@ export function App() {
       : 'http://localhost:5173';
 
   const activeThresholds = analysis?.thresholds ?? previewThresholds;
-  const sections = analysis?.lengthSkew.sections ?? [];
-  const topKeywords = analysis?.repetition.keywords.slice(0, 8) ?? [];
 
   return (
     <div className="app-shell">
@@ -402,7 +458,11 @@ export function App() {
               <span className="stage-badge emerald">결정론적 기준 적용</span>
             </div>
             <div className="card-body">
-              <div className="preset-grid" role="group" aria-label="문서 유형 프리셋">
+              <div
+                className="preset-grid"
+                role="group"
+                aria-label="문서 유형 프리셋"
+              >
                 {PRESET_LIST.map((item) => (
                   <button
                     key={item.id}
@@ -447,7 +507,9 @@ export function App() {
               <div className="threshold-pills" aria-label="현재 적용 임계치">
                 <span className="threshold-pill tabular-nums">
                   구간 편중 경고{' '}
-                  <strong>{activeThresholds.sectionSkewWarning.toFixed(2)}배+</strong>
+                  <strong>
+                    {activeThresholds.sectionSkewWarning.toFixed(2)}배+
+                  </strong>
                 </span>
                 <span className="threshold-pill tabular-nums">
                   키워드 반복 경고{' '}
@@ -517,7 +579,9 @@ export function App() {
                 )}
               </div>
               <span className="kpi-value tabular-nums">
-                {analysis ? `${analysis.summary.overallTiltScore.toFixed(1)}점` : '--'}
+                {analysis
+                  ? `${analysis.summary.overallTiltScore.toFixed(1)}점`
+                  : '--'}
               </span>
               <span className="kpi-hint">
                 {analysis
@@ -665,17 +729,22 @@ export function App() {
                   <BarChart3 size={20} color="#1e293b" />
                   <h2 className="card-title">구간별 분량 편중 차트</h2>
                 </div>
-                <span className="stage-badge amber">3단계 차트 연결 예정</span>
+                <span className="stage-badge">
+                  {analysis ? `${analysis.lengthSkew.sectionCount}개 구간` : '대기'}
+                </span>
               </div>
               <div className="card-body">
-                <div className="placeholder-box">
-                  <strong>구간별 비중 & 경고 임계선 시각화 (데이터 준비 완료)</strong>
-                  <span>
-                    {analysis
-                      ? `${analysis.lengthSkew.sectionCount}개 구간의 비중과 평균 대비 배수(최대 ${analysis.lengthSkew.maxAvgRatio.toFixed(2)}배)가 계산되었습니다. 3단계에서 반응형 막대 차트로 렌더링됩니다.`
-                      : '구간별 분량 데이터를 불러오는 중입니다.'}
-                  </span>
-                </div>
+                {analysis ? (
+                  <SectionSkewChart
+                    analysis={analysis}
+                    focusedSectionIndex={focusedSectionIndex}
+                    onSelectSection={handleSelectSectionFromChart}
+                  />
+                ) : (
+                  <div className="placeholder-box">
+                    <strong>차트 데이터를 계산하는 중입니다...</strong>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -685,32 +754,24 @@ export function App() {
                   <Grid2x2 size={20} color="#1e293b" />
                   <h2 className="card-title">키워드 위치 분포 맵</h2>
                 </div>
-                <span className="stage-badge coral">3단계 히트맵 연결 예정</span>
+                <span className="stage-badge">
+                  {analysis
+                    ? `상위 ${Math.min(10, analysis.repetition.keywords.length)}개`
+                    : '대기'}
+                </span>
               </div>
               <div className="card-body">
-                <div className="placeholder-box">
-                  <strong>상위 반복·집중 키워드 (히트맵 데이터 준비 완료)</strong>
-                  <span>
-                    {topKeywords.length > 0
-                      ? '아래 계산된 상위 키워드가 3단계에서 구간별 히트맵으로 시각화됩니다.'
-                      : '2회 이상 등장한 핵심 키워드가 아직 없습니다.'}
-                  </span>
-                  {topKeywords.length > 0 && (
-                    <div className="keyword-preview-list">
-                      {topKeywords.map((kw) => (
-                        <span
-                          key={kw.term}
-                          className={`keyword-pill ${kw.status}`}
-                        >
-                          <span>{kw.term}</span>
-                          <span className="tabular-nums">
-                            {kw.count}회 · {(kw.rate * 100).toFixed(1)}%
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {analysis ? (
+                  <KeywordHeatmap
+                    analysis={analysis}
+                    focusedKeyword={focusedKeyword}
+                    onSelectKeywordCell={handleSelectKeywordCell}
+                  />
+                ) : (
+                  <div className="placeholder-box">
+                    <strong>키워드 분포 데이터를 계산하는 중입니다...</strong>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -719,47 +780,31 @@ export function App() {
         {/* 3. Document Highlight & Diagnostics Section */}
         <section
           className={`section-group ${activeTab !== 'document' ? 'mobile-hidden' : ''}`}
-          aria-label="본문 하이라이트 및 진단"
+          aria-label="본문 형광펜 하이라이트 및 진단"
         >
-          <div className="section-divider">본문 하이라이트 · 진단</div>
+          <div className="section-divider">본문 형광펜 하이라이트 · 진단</div>
 
           <div className="card">
             <div className="card-header">
               <div className="card-title-group">
                 <Highlighter size={20} color="#1e293b" />
-                <h2 className="card-title">본문 구간 미리보기 & 하이라이트</h2>
+                <h2 className="card-title">본문 형광펜 하이라이트</h2>
               </div>
-              <span className="stage-badge">
-                {sections.length}개 구간 분석됨
+              <span className="stage-badge amber">
+                마우스 오버 · 터치로 4대 지표 확인
               </span>
             </div>
             <div className="card-body">
-              {sections.length === 0 ? (
-                <div className="placeholder-box">
-                  <strong>표시할 본문이 없습니다</strong>
-                  <span>
-                    입력 영역에 텍스트를 붙여넣거나 샘플 문서를 선택하면
-                    구간별로 분석되어 표시됩니다.
-                  </span>
-                </div>
+              {analysis ? (
+                <HighlightViewer
+                  analysis={analysis}
+                  focusedSectionIndex={focusedSectionIndex}
+                  focusedKeyword={focusedKeyword}
+                  onClearFocus={handleClearFocus}
+                />
               ) : (
-                <div className="paragraph-list">
-                  {sections.map((section) => (
-                    <article
-                      key={section.index}
-                      className={`paragraph-item ${section.status}`}
-                    >
-                      <div className="paragraph-meta">
-                        <span>{section.label}</span>
-                        <span className="tabular-nums">
-                          {(section.shareRatio * 100).toFixed(1)}% · 평균 대비{' '}
-                          {section.avgRatio.toFixed(2)}배 ·{' '}
-                          {section.charCountNoSpaces.toLocaleString()}자
-                        </span>
-                      </div>
-                      <p className="paragraph-text">{section.text}</p>
-                    </article>
-                  ))}
+                <div className="placeholder-box">
+                  <strong>본문 하이라이트를 준비하는 중입니다...</strong>
                 </div>
               )}
             </div>
@@ -769,21 +814,21 @@ export function App() {
             <div className="card-header">
               <div className="card-title-group">
                 <Sparkles size={20} color="#1e293b" />
-                <h2 className="card-title">
-                  규칙 기반 진단 & Agent Skill 리포트
-                </h2>
+                <h2 className="card-title">규칙 기반 기본 진단</h2>
               </div>
-              <span className="stage-badge">3~4단계 연동</span>
+              <span className="stage-badge">4단계에서 Skill 리포트 뷰어 추가</span>
             </div>
             <div className="card-body">
-              <div className="placeholder-box">
-                <strong>임계치 초과 구간 진단 요약 및 수정 가이드</strong>
-                <span>
-                  3단계에서 규칙 기반 기본 진단 카드가, 4단계에서 로컬 MCP
-                  서버와 표준 Agent Skill(<code>SKILLS.md</code>)로 저장한
-                  진단 리포트 뷰어가 연결됩니다.
-                </span>
-              </div>
+              {analysis ? (
+                <BasicDiagnosisPanel
+                  analysis={analysis}
+                  onJumpToFinding={handleJumpToFinding}
+                />
+              ) : (
+                <div className="placeholder-box">
+                  <strong>진단 항목을 계산하는 중입니다...</strong>
+                </div>
+              )}
             </div>
           </div>
         </section>
