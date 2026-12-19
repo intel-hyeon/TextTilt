@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   FileText,
   Grid2x2,
@@ -14,13 +15,43 @@ import {
   Wifi
 } from 'lucide-react';
 import {
+  PRESET_DEFINITIONS,
+  PRESET_LIST,
   SAMPLE_DOCUMENTS,
   getBasicTextStats,
-  type HealthResponse
+  resolveThresholds,
+  type AnalysisResult,
+  type HealthResponse,
+  type PresetId,
+  type SeverityLevel
 } from '@texttilt/core';
 
 type MobileTab = 'input' | 'metrics' | 'document';
 type ServerStatus = 'checking' | 'online' | 'offline';
+
+function severityLabel(level: SeverityLevel): string {
+  if (level === 'critical') return '심각';
+  if (level === 'warning') return '주의';
+  return '균형';
+}
+
+function severityBadgeClass(level: SeverityLevel): string {
+  if (level === 'critical') return 'coral';
+  if (level === 'warning') return 'amber';
+  return 'emerald';
+}
+
+function severityAccentClass(level: SeverityLevel): string {
+  if (level === 'critical') return 'accent-coral';
+  if (level === 'warning') return 'accent-amber';
+  return 'accent-emerald';
+}
+
+function sensitivityLabel(value: number): string {
+  if (value >= 70) return `엄격 (${value})`;
+  if (value <= 30) return `관대 (${value})`;
+  return `표준 (${value})`;
+}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>('input');
@@ -28,10 +59,16 @@ export function App() {
     SAMPLE_DOCUMENTS[0].id
   );
   const [text, setText] = useState<string>(SAMPLE_DOCUMENTS[0].content);
+  const [preset, setPreset] = useState<PresetId>(SAMPLE_DOCUMENTS[0].preset);
+  const [sensitivity, setSensitivity] = useState<number>(50);
 
   const [serverStatus, setServerStatus] = useState<ServerStatus>('checking');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [showServerDrawer, setShowServerDrawer] = useState(false);
+
+  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
   const checkServerHealth = useCallback(async () => {
     setServerStatus('checking');
@@ -53,16 +90,62 @@ export function App() {
     void checkServerHealth();
   }, [checkServerHealth]);
 
-  const stats = useMemo(() => getBasicTextStats(text), [text]);
+  const runAnalysis = useCallback(
+    async (
+      targetText: string,
+      targetPreset: PresetId,
+      targetSensitivity: number,
+      signal?: AbortSignal
+    ) => {
+      setAnalyzing(true);
+      setAnalyzeError(null);
+      try {
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: targetText,
+            preset: targetPreset,
+            sensitivity: targetSensitivity
+          }),
+          signal
+        });
+        if (!response.ok) {
+          throw new Error(`분석 API 오류 (HTTP ${response.status})`);
+        }
+        const data = (await response.json()) as AnalysisResult;
+        setAnalysis(data);
+      } catch (error) {
+        if ((error as Error).name === 'AbortError') return;
+        setAnalyzeError(
+          '로컬 API 서버(/api/analyze)와 통신하지 못했습니다. 서버 실행 상태를 확인해 주세요.'
+        );
+      } finally {
+        if (!signal?.aborted) {
+          setAnalyzing(false);
+        }
+      }
+    },
+    []
+  );
 
-  const paragraphs = useMemo(() => {
-    const trimmed = text.replace(/\r\n/g, '\n').trim();
-    if (!trimmed) return [];
-    return trimmed
-      .split(/\n\s*\n+/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }, [text]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void runAnalysis(text, preset, sensitivity, controller.signal);
+    }, 150);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [text, preset, sensitivity, runAnalysis]);
+
+  const stats = useMemo(() => getBasicTextStats(text), [text]);
+  const previewThresholds = useMemo(
+    () => resolveThresholds(preset, sensitivity),
+    [preset, sensitivity]
+  );
 
   const selectedSample = useMemo(
     () => SAMPLE_DOCUMENTS.find((doc) => doc.id === selectedSampleId) ?? null,
@@ -73,6 +156,7 @@ export function App() {
     const sample = SAMPLE_DOCUMENTS.find((doc) => doc.id === sampleId);
     if (!sample) return;
     setSelectedSampleId(sample.id);
+    setPreset(sample.preset);
     setText(sample.content);
   };
 
@@ -94,7 +178,13 @@ export function App() {
         : '로컬 서버 오프라인';
 
   const currentOriginHint =
-    typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'http://localhost:5173';
+
+  const activeThresholds = analysis?.thresholds ?? previewThresholds;
+  const sections = analysis?.lengthSkew.sections ?? [];
+  const topKeywords = analysis?.repetition.keywords.slice(0, 8) ?? [];
 
   return (
     <div className="app-shell">
@@ -206,10 +296,10 @@ export function App() {
 
       {/* Single vertical flow: Sample -> Text Input -> Threshold -> Metrics/Charts -> Highlights/Diagnosis */}
       <main className="workspace">
-        {/* 1. Input Section */}
+        {/* 1. Input & Threshold Section */}
         <section
           className={`section-group ${activeTab !== 'input' ? 'mobile-hidden' : ''}`}
-          aria-label="문서 입력 및 샘플 선택"
+          aria-label="문서 입력 및 분석 기준 설정"
         >
           <div className="card">
             <div className="card-header">
@@ -309,14 +399,71 @@ export function App() {
                 <SlidersHorizontal size={20} color="#1e293b" />
                 <h2 className="card-title">임계치 프리셋 & 민감도</h2>
               </div>
-              <span className="stage-badge amber">2단계 연결 예정</span>
+              <span className="stage-badge emerald">결정론적 기준 적용</span>
             </div>
             <div className="card-body">
-              <div className="placeholder-box">
-                <strong>문서 유형 프리셋 및 민감도 슬라이더 영역</strong>
-                <span>
-                  2단계에서 기획서·발표 대본·보고서 기본 임계치와 민감도 조절
-                  슬라이더가 이 패널에 활성화됩니다.
+              <div className="preset-grid" role="group" aria-label="문서 유형 프리셋">
+                {PRESET_LIST.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`preset-btn ${preset === item.id ? 'selected' : ''}`}
+                    onClick={() => setPreset(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <p className="preset-desc">
+                {PRESET_DEFINITIONS[preset].description}
+              </p>
+
+              <div className="slider-block">
+                <div className="slider-header">
+                  <label htmlFor="sensitivity-slider" className="slider-label">
+                    경고 탐지 민감도
+                  </label>
+                  <span className="slider-value tabular-nums">
+                    {sensitivityLabel(sensitivity)}
+                  </span>
+                </div>
+                <input
+                  id="sensitivity-slider"
+                  type="range"
+                  className="sensitivity-range"
+                  min={10}
+                  max={90}
+                  step={5}
+                  value={sensitivity}
+                  onChange={(e) => setSensitivity(Number(e.target.value))}
+                />
+                <div className="slider-scale">
+                  <span>10 · 관대</span>
+                  <span>50 · 표준</span>
+                  <span>90 · 엄격</span>
+                </div>
+              </div>
+
+              <div className="threshold-pills" aria-label="현재 적용 임계치">
+                <span className="threshold-pill tabular-nums">
+                  구간 편중 경고{' '}
+                  <strong>{activeThresholds.sectionSkewWarning.toFixed(2)}배+</strong>
+                </span>
+                <span className="threshold-pill tabular-nums">
+                  키워드 반복 경고{' '}
+                  <strong>
+                    {(activeThresholds.keywordRateWarning * 100).toFixed(1)}%+
+                  </strong>
+                </span>
+                <span className="threshold-pill tabular-nums">
+                  구간 쏠림 경고{' '}
+                  <strong>
+                    {Math.round(activeThresholds.keywordClusterWarning * 100)}%+
+                  </strong>
+                </span>
+                <span className="threshold-pill tabular-nums">
+                  연속 종결 경고{' '}
+                  <strong>{activeThresholds.endingRunWarning}문장+</strong>
                 </span>
               </div>
             </div>
@@ -328,30 +475,186 @@ export function App() {
           className={`section-group ${activeTab !== 'metrics' ? 'mobile-hidden' : ''}`}
           aria-label="기울기 지표 및 시각화"
         >
-          <div className="section-divider">기울기 지표 요약 · 시각화</div>
+          <div className="section-divider">
+            기울기 지표 요약 · 시각화 {analyzing ? '(계산 중...)' : ''}
+          </div>
+
+          {analyzeError && (
+            <div className="api-error-banner" role="alert">
+              <span>
+                <AlertTriangle
+                  size={16}
+                  style={{ verticalAlign: 'middle', marginRight: 6 }}
+                />
+                {analyzeError}
+              </span>
+              <button
+                type="button"
+                className="btn-clear"
+                onClick={() => void runAnalysis(text, preset, sensitivity)}
+              >
+                재시도
+              </button>
+            </div>
+          )}
 
           <div className="kpi-grid" aria-label="기울기 지표 요약">
-            <div className="kpi-card accent-navy">
-              <span className="kpi-label">전체 기울기 점수</span>
-              <span className="kpi-value tabular-nums">--</span>
-              <span className="kpi-hint">2단계 결정론적 계산 예정</span>
-            </div>
-            <div className="kpi-card accent-amber">
-              <span className="kpi-label">구간 분량 편중</span>
+            <div
+              className={`kpi-card ${
+                analysis
+                  ? severityAccentClass(analysis.summary.status)
+                  : 'accent-navy'
+              }`}
+            >
+              <div className="kpi-top-row">
+                <span className="kpi-label">전체 기울기 점수</span>
+                {analysis && (
+                  <span
+                    className={`stage-badge ${severityBadgeClass(analysis.summary.status)}`}
+                  >
+                    {analysis.summary.grade}
+                  </span>
+                )}
+              </div>
               <span className="kpi-value tabular-nums">
-                {stats.paragraphCount}개 구간
+                {analysis ? `${analysis.summary.overallTiltScore.toFixed(1)}점` : '--'}
               </span>
-              <span className="kpi-hint">평균 대비 편중 배수 계산 예정</span>
+              <span className="kpi-hint">
+                {analysis
+                  ? `심각 ${analysis.summary.criticalCount}건 · 주의 ${analysis.summary.warningCount}건 탐지`
+                  : '결정론적 분석 대기 중'}
+              </span>
+              {analysis && (
+                <div className="kpi-submetrics tabular-nums">
+                  <span>
+                    문장 <strong>{analysis.summary.totalSentences}개</strong>
+                  </span>
+                  <span>
+                    구간 <strong>{analysis.summary.totalSections}개</strong>
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="kpi-card accent-coral">
-              <span className="kpi-label">반복 · 어휘 다양성</span>
-              <span className="kpi-value tabular-nums">--</span>
-              <span className="kpi-hint">핵심 토큰 집중도 계산 예정</span>
+
+            <div
+              className={`kpi-card ${
+                analysis
+                  ? severityAccentClass(analysis.lengthSkew.status)
+                  : 'accent-amber'
+              }`}
+            >
+              <div className="kpi-top-row">
+                <span className="kpi-label">구간 분량 편중</span>
+                {analysis && (
+                  <span
+                    className={`stage-badge ${severityBadgeClass(analysis.lengthSkew.status)}`}
+                  >
+                    {severityLabel(analysis.lengthSkew.status)}
+                  </span>
+                )}
+              </div>
+              <span className="kpi-value tabular-nums">
+                {analysis ? `${analysis.lengthSkew.score.toFixed(1)}점` : '--'}
+              </span>
+              <span className="kpi-hint">
+                {analysis && analysis.lengthSkew.dominantSectionIndex >= 0
+                  ? `최대 구간 #${analysis.lengthSkew.dominantSectionIndex + 1} (평균 대비 ${analysis.lengthSkew.maxAvgRatio.toFixed(2)}배)`
+                  : `${stats.paragraphCount}개 구간`}
+              </span>
+              {analysis && (
+                <div className="kpi-submetrics tabular-nums">
+                  <span>
+                    평균{' '}
+                    <strong>
+                      {analysis.lengthSkew.meanSectionChars.toFixed(0)}자
+                    </strong>
+                  </span>
+                  <span>
+                    경고 구간{' '}
+                    <strong>{analysis.lengthSkew.flaggedSectionCount}개</strong>
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="kpi-card accent-navy">
-              <span className="kpi-label">문장 패턴 단조로움</span>
-              <span className="kpi-value tabular-nums">--</span>
-              <span className="kpi-hint">문장 길이/종결 반복 예정</span>
+
+            <div
+              className={`kpi-card ${
+                analysis
+                  ? severityAccentClass(analysis.repetition.status)
+                  : 'accent-coral'
+              }`}
+            >
+              <div className="kpi-top-row">
+                <span className="kpi-label">반복 · 어휘 다양성</span>
+                {analysis && (
+                  <span
+                    className={`stage-badge ${severityBadgeClass(analysis.repetition.status)}`}
+                  >
+                    {severityLabel(analysis.repetition.status)}
+                  </span>
+                )}
+              </div>
+              <span className="kpi-value tabular-nums">
+                {analysis ? `${analysis.repetition.score.toFixed(1)}점` : '--'}
+              </span>
+              <span className="kpi-hint">
+                {analysis
+                  ? `어휘 다양성(MATTR) ${(analysis.repetition.mattr * 100).toFixed(1)}% · 반복 경고 ${analysis.repetition.flaggedKeywordCount}개`
+                  : '핵심 토큰 집중도 계산 대기 중'}
+              </span>
+              {analysis && (
+                <div className="kpi-submetrics tabular-nums">
+                  <span>
+                    내용어{' '}
+                    <strong>{analysis.repetition.totalContentTokens}개</strong>
+                  </span>
+                  <span>
+                    구간 쏠림{' '}
+                    <strong>{analysis.repetition.clusteredKeywordCount}개</strong>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div
+              className={`kpi-card ${
+                analysis
+                  ? severityAccentClass(analysis.monotony.status)
+                  : 'accent-navy'
+              }`}
+            >
+              <div className="kpi-top-row">
+                <span className="kpi-label">문장 패턴 단조로움</span>
+                {analysis && (
+                  <span
+                    className={`stage-badge ${severityBadgeClass(analysis.monotony.status)}`}
+                  >
+                    {severityLabel(analysis.monotony.status)}
+                  </span>
+                )}
+              </div>
+              <span className="kpi-value tabular-nums">
+                {analysis ? `${analysis.monotony.score.toFixed(1)}점` : '--'}
+              </span>
+              <span className="kpi-hint">
+                {analysis
+                  ? `평균 ${analysis.monotony.meanSentenceChars.toFixed(1)}자 · 길이 편차(CV) ${(analysis.monotony.lengthCv * 100).toFixed(1)}%`
+                  : '문장 길이/종결 반복 계산 대기 중'}
+              </span>
+              {analysis && (
+                <div className="kpi-submetrics tabular-nums">
+                  <span>
+                    연속 종결 반복{' '}
+                    <strong>{analysis.monotony.endingRuns.length}곳</strong>
+                  </span>
+                  <span>
+                    표시 문장{' '}
+                    <strong>
+                      {analysis.monotony.flaggedSentenceIndices.length}개
+                    </strong>
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -362,14 +665,15 @@ export function App() {
                   <BarChart3 size={20} color="#1e293b" />
                   <h2 className="card-title">구간별 분량 편중 차트</h2>
                 </div>
-                <span className="stage-badge amber">3단계</span>
+                <span className="stage-badge amber">3단계 차트 연결 예정</span>
               </div>
               <div className="card-body">
                 <div className="placeholder-box">
-                  <strong>구간별 비중 & 경고 임계선 시각화</strong>
+                  <strong>구간별 비중 & 경고 임계선 시각화 (데이터 준비 완료)</strong>
                   <span>
-                    현재 입력된 {stats.paragraphCount}개 구간의 분량 편중을
-                    막대 차트와 앰버/코랄 경고선으로 표시합니다.
+                    {analysis
+                      ? `${analysis.lengthSkew.sectionCount}개 구간의 비중과 평균 대비 배수(최대 ${analysis.lengthSkew.maxAvgRatio.toFixed(2)}배)가 계산되었습니다. 3단계에서 반응형 막대 차트로 렌더링됩니다.`
+                      : '구간별 분량 데이터를 불러오는 중입니다.'}
                   </span>
                 </div>
               </div>
@@ -381,15 +685,31 @@ export function App() {
                   <Grid2x2 size={20} color="#1e293b" />
                   <h2 className="card-title">키워드 위치 분포 맵</h2>
                 </div>
-                <span className="stage-badge coral">3단계</span>
+                <span className="stage-badge coral">3단계 히트맵 연결 예정</span>
               </div>
               <div className="card-body">
                 <div className="placeholder-box">
-                  <strong>키워드 × 구간 히트맵 시각화</strong>
+                  <strong>상위 반복·집중 키워드 (히트맵 데이터 준비 완료)</strong>
                   <span>
-                    핵심 단어가 특정 구간에 몰려 있는지 격자 히트맵으로
-                    드러냅니다.
+                    {topKeywords.length > 0
+                      ? '아래 계산된 상위 키워드가 3단계에서 구간별 히트맵으로 시각화됩니다.'
+                      : '2회 이상 등장한 핵심 키워드가 아직 없습니다.'}
                   </span>
+                  {topKeywords.length > 0 && (
+                    <div className="keyword-preview-list">
+                      {topKeywords.map((kw) => (
+                        <span
+                          key={kw.term}
+                          className={`keyword-pill ${kw.status}`}
+                        >
+                          <span>{kw.term}</span>
+                          <span className="tabular-nums">
+                            {kw.count}회 · {(kw.rate * 100).toFixed(1)}%
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -410,29 +730,34 @@ export function App() {
                 <h2 className="card-title">본문 구간 미리보기 & 하이라이트</h2>
               </div>
               <span className="stage-badge">
-                {paragraphs.length}개 문단 인식됨
+                {sections.length}개 구간 분석됨
               </span>
             </div>
             <div className="card-body">
-              {paragraphs.length === 0 ? (
+              {sections.length === 0 ? (
                 <div className="placeholder-box">
                   <strong>표시할 본문이 없습니다</strong>
                   <span>
                     입력 영역에 텍스트를 붙여넣거나 샘플 문서를 선택하면
-                    구간별로 분리되어 표시됩니다.
+                    구간별로 분석되어 표시됩니다.
                   </span>
                 </div>
               ) : (
                 <div className="paragraph-list">
-                  {paragraphs.map((paragraph, index) => (
-                    <article key={index} className="paragraph-item">
+                  {sections.map((section) => (
+                    <article
+                      key={section.index}
+                      className={`paragraph-item ${section.status}`}
+                    >
                       <div className="paragraph-meta">
-                        <span>구간 #{index + 1}</span>
+                        <span>{section.label}</span>
                         <span className="tabular-nums">
-                          {paragraph.length.toLocaleString()}자
+                          {(section.shareRatio * 100).toFixed(1)}% · 평균 대비{' '}
+                          {section.avgRatio.toFixed(2)}배 ·{' '}
+                          {section.charCountNoSpaces.toLocaleString()}자
                         </span>
                       </div>
-                      <p className="paragraph-text">{paragraph}</p>
+                      <p className="paragraph-text">{section.text}</p>
                     </article>
                   ))}
                 </div>

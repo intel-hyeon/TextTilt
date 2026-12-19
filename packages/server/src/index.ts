@@ -4,7 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
-import type { HealthResponse } from '@texttilt/core';
+import {
+  PRESET_DEFINITIONS,
+  analyzeText,
+  type HealthResponse,
+  type PresetId
+} from '@texttilt/core';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,6 +29,10 @@ export function getLanUrls(port: number): string[] {
   return urls;
 }
 
+function isPresetId(value: unknown): value is PresetId {
+  return typeof value === 'string' && value in PRESET_DEFINITIONS;
+}
+
 export function createApp(port: number) {
   const app = express();
 
@@ -34,12 +43,35 @@ export function createApp(port: number) {
     const payload: HealthResponse = {
       status: 'ok',
       service: 'texttilt-local-server',
-      version: '0.1.0',
+      version: '0.2.0',
       timestamp: new Date().toISOString(),
       port,
       lanUrls: getLanUrls(port)
     };
     res.json(payload);
+  });
+
+  app.post('/api/analyze', (req, res) => {
+    const body = req.body as {
+      text?: unknown;
+      preset?: unknown;
+      sensitivity?: unknown;
+    };
+
+    if (typeof body?.text !== 'string') {
+      res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: '분석할 text 문자열이 필요합니다.'
+      });
+      return;
+    }
+
+    const preset: PresetId = isPresetId(body.preset) ? body.preset : 'proposal';
+    const sensitivity =
+      typeof body.sensitivity === 'number' ? body.sensitivity : 50;
+
+    const result = analyzeText(body.text, { preset, sensitivity });
+    res.json(result);
   });
 
   // 빌드된 웹 정적 파일이 존재하면 동일 포트에서 모바일/데스크톱 직접 서빙 지원
@@ -72,5 +104,6 @@ if (isDirectRun) {
       }
     }
     console.log('[TextTilt Server] Health:  GET /api/health');
+    console.log('[TextTilt Server] Analyze: POST /api/analyze');
   });
 }
