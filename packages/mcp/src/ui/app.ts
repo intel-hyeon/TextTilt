@@ -52,7 +52,7 @@ const FOUR_INDICATORS: { key: IndicatorKey; label: string }[] = [
 ];
 
 const TOKEN_SCAN_REGEX = /[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*/gu;
-const UNTITLED_BASE = '이름 없는 리포트';
+const DEFAULT_REPORT_TITLE = '이름 없는 리포트';
 
 const state: {
   text: string;
@@ -64,9 +64,6 @@ const state: {
   analyzing: boolean;
   draftType: ReportSourceType;
   draftTitle: string;
-  isCustomDraftTitle: boolean;
-  draftMemo: string;
-  usedUntitled: string[];
   activeReport: DiagnosisReport | null;
   isRenaming: boolean;
   renameValue: string;
@@ -84,9 +81,6 @@ const state: {
   analyzing: false,
   draftType: 'agent_skill',
   draftTitle: '',
-  isCustomDraftTitle: false,
-  draftMemo: '',
-  usedUntitled: [],
   activeReport: null,
   isRenaming: false,
   renameValue: '',
@@ -118,17 +112,6 @@ function severityText(level: SeverityLevel): string {
   if (level === 'critical') return '심각';
   if (level === 'warning') return '주의';
   return '균형';
-}
-
-function getNextUntitledName(): string {
-  const used = new Set(state.usedUntitled.map((t) => t.trim()));
-  if (state.activeReport?.title?.trim()) {
-    used.add(state.activeReport.title.trim());
-  }
-  if (!used.has(UNTITLED_BASE)) return UNTITLED_BASE;
-  let seq = 1;
-  while (used.has(`${UNTITLED_BASE} (${seq})`)) seq += 1;
-  return `${UNTITLED_BASE} (${seq})`;
 }
 
 function sanitizeFilename(raw: string): string {
@@ -280,8 +263,7 @@ function syncReportActionButtons() {
 
 function createLocalReport() {
   if (!state.analysis || !state.text.trim()) return;
-  const fallbackTitle = getNextUntitledName();
-  const title = state.draftTitle.trim() || fallbackTitle;
+  const title = state.draftTitle.trim() || DEFAULT_REPORT_TITLE;
   const reportId = `local-mcp-${Date.now()}`;
 
   const report: DiagnosisReport =
@@ -291,8 +273,7 @@ function createLocalReport() {
           title,
           sourceDocumentId: state.sourceDocId,
           sourceText: state.text,
-          analysis: state.analysis,
-          customOverallDiagnosis: state.draftMemo.trim() || undefined
+          analysis: state.analysis
         })
       : createDeterministicSnapshotReport({
           reportId,
@@ -305,13 +286,6 @@ function createLocalReport() {
   state.activeReport = report;
   state.isRenaming = false;
   state.renameValue = report.title;
-  if (title === UNTITLED_BASE || /^이름 없는 리포트 \(\d+\)$/.test(title)) {
-    if (!state.usedUntitled.includes(title)) {
-      state.usedUntitled.push(title);
-    }
-  }
-  state.draftMemo = '';
-  state.isCustomDraftTitle = false;
   state.draftTitle = '';
   state.errorMsg = '';
   state.statusMsg = `"${report.title}" 리포트가 작성되었습니다. 보관하려면 JSON 다운로드를 눌러 저장하세요.`;
@@ -637,8 +611,6 @@ function renderReportPanel() {
   const host = document.getElementById('mcp-report-panel');
   if (!host) return;
 
-  const nextDefault = getNextUntitledName();
-
   const r = state.activeReport;
   const activeReportHtml = !r
     ? `<div class="empty-box"><strong>표시 중인 진단 리포트가 없습니다</strong><span>위에서 리포트를 작성하거나 상단의 <b>리포트 불러오기</b>로 JSON 파일을 열어 확인하세요.</span></div>`
@@ -701,7 +673,7 @@ function renderReportPanel() {
         <button type="button" class="type-btn ${state.draftType === 'deterministic_snapshot' ? 'active' : ''}" data-rtype="deterministic_snapshot">결정론적 스냅샷</button>
       </div>
       <div class="save-row">
-        <input id="mcp-report-title" type="text" value="${escapeHtml(state.draftTitle)}" placeholder="${escapeHtml(nextDefault)}" />
+        <input id="mcp-report-title" type="text" value="${escapeHtml(state.draftTitle)}" placeholder="${DEFAULT_REPORT_TITLE}" />
         <button id="mcp-create-report-btn" type="button" class="btn-primary" ${!state.analysis || !state.text.trim() ? 'disabled' : ''}>리포트 작성</button>
         ${
           state.canSendMessage
@@ -709,11 +681,6 @@ function renderReportPanel() {
             : ''
         }
       </div>
-      ${
-        state.draftType === 'agent_skill'
-          ? `<input id="mcp-report-memo" type="text" class="memo-input" value="${escapeHtml(state.draftMemo)}" placeholder="종합 진단 요약 메모(비워두면 자동 생성)" />`
-          : ''
-      }
       ${activeReportHtml}
     </div>
   `;
@@ -730,20 +697,12 @@ function renderReportPanel() {
   ) as HTMLInputElement | null;
   titleInput?.addEventListener('input', () => {
     state.draftTitle = titleInput.value;
-    state.isCustomDraftTitle = true;
   });
   titleInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       createLocalReport();
     }
-  });
-
-  const memoInput = document.getElementById(
-    'mcp-report-memo'
-  ) as HTMLInputElement | null;
-  memoInput?.addEventListener('input', () => {
-    state.draftMemo = memoInput.value;
   });
 
   document
@@ -1051,7 +1010,6 @@ function bindStaticListeners() {
       state.activeReport = null;
       state.isRenaming = false;
       state.draftTitle = '';
-      state.draftMemo = '';
       state.errorMsg = '';
       state.statusMsg = '';
       renderAll();

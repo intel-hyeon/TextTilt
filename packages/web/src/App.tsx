@@ -556,7 +556,7 @@ export function App() {
             <div className="card-header">
               <div className="card-title-group">
                 <FileText size={20} color="#1e293b" />
-                <h2 className="card-title">내장 샘플 문서</h2>
+                <h2 className="card-title">(테스트용) 내장 샘플 문서</h2>
               </div>
             </div>
             <div className="card-body">

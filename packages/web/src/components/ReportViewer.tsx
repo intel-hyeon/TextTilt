@@ -36,18 +36,7 @@ interface ReportViewerProps {
   onJumpToSkillFinding: (report: DiagnosisReport, finding: SkillFinding) => void;
 }
 
-const UNTITLED_BASE = '이름 없는 리포트';
-
-function getNextUntitledName(usedTitles: string[], activeTitle?: string): string {
-  const existing = new Set(usedTitles.map((t) => t.trim()));
-  if (activeTitle?.trim()) existing.add(activeTitle.trim());
-  if (!existing.has(UNTITLED_BASE)) return UNTITLED_BASE;
-  let seq = 1;
-  while (existing.has(`${UNTITLED_BASE} (${seq})`)) {
-    seq += 1;
-  }
-  return `${UNTITLED_BASE} (${seq})`;
-}
+const DEFAULT_REPORT_TITLE = '이름 없는 리포트';
 
 function sanitizeFilename(raw: string): string {
   const cleaned = raw
@@ -83,16 +72,8 @@ export function ReportViewer({
   onLoadReportSource,
   onJumpToSkillFinding
 }: ReportViewerProps) {
-  const [usedUntitled, setUsedUntitled] = useState<string[]>([]);
-
-  const defaultReportName = getNextUntitledName(
-    usedUntitled,
-    activeReport?.title
-  );
-
   const [draftType, setDraftType] = useState<ReportSourceType>('agent_skill');
   const [draftTitle, setDraftTitle] = useState<string>('');
-  const [draftDiagnosisNote, setDraftDiagnosisNote] = useState('');
 
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -112,7 +93,7 @@ export function ReportViewer({
 
   const handleCreateReport = () => {
     if (!currentText.trim() || !currentAnalysis) return;
-    const resolvedTitle = draftTitle.trim() || defaultReportName;
+    const resolvedTitle = draftTitle.trim() || DEFAULT_REPORT_TITLE;
     const reportId = `local-${Date.now()}`;
 
     const report: DiagnosisReport =
@@ -122,8 +103,7 @@ export function ReportViewer({
             title: resolvedTitle,
             sourceDocumentId: currentSourceDocId,
             sourceText: currentText,
-            analysis: currentAnalysis,
-            customOverallDiagnosis: draftDiagnosisNote.trim() || undefined
+            analysis: currentAnalysis
           })
         : createDeterministicSnapshotReport({
             reportId,
@@ -135,13 +115,6 @@ export function ReportViewer({
 
     onChangeActiveReport(report);
 
-    if (
-      resolvedTitle === UNTITLED_BASE ||
-      /^이름 없는 리포트 \(\d+\)$/.test(resolvedTitle)
-    ) {
-      setUsedUntitled((prev) => Array.from(new Set([...prev, resolvedTitle])));
-    }
-
     const typeLabel =
       report.sourceType === 'agent_skill'
         ? 'Agent Skill 진단'
@@ -151,7 +124,6 @@ export function ReportViewer({
       `[${typeLabel}] "${report.title}" 리포트가 작성되었습니다. 파일로 보관하려면 JSON 다운로드를 눌러 저장하세요.`
     );
     setDraftTitle('');
-    setDraftDiagnosisNote('');
   };
 
   const handleStartRename = () => {
@@ -233,7 +205,7 @@ export function ReportViewer({
                 handleCreateReport();
               }
             }}
-            placeholder={defaultReportName}
+            placeholder={DEFAULT_REPORT_TITLE}
           />
           <button
             type="button"
@@ -245,16 +217,6 @@ export function ReportViewer({
             리포트 작성
           </button>
         </div>
-
-        {draftType === 'agent_skill' && (
-          <input
-            type="text"
-            className="report-note-input"
-            value={draftDiagnosisNote}
-            onChange={(e) => setDraftDiagnosisNote(e.target.value)}
-            placeholder="종합 진단 요약 메모(비워두면 자동 생성)"
-          />
-        )}
       </div>
 
       {statusNotice && <div className="report-notice">{statusNotice}</div>}
