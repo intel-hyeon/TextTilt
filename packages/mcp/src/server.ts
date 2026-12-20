@@ -1,8 +1,10 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
+  SAMPLE_DOCUMENTS,
   analyzeText,
   buildDeterministicFindings,
   type DiagnosisReport,
@@ -16,6 +18,9 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+export const TEXTTILT_APP_URI = 'ui://texttilt/analyzer.html';
+const APP_MIME_TYPE = 'text/html;profile=mcp-app';
 
 const PRESET_SCHEMA = z.enum(['proposal', 'speech', 'report']);
 const SEVERITY_SCHEMA = z.enum(['normal', 'warning', 'critical']);
@@ -36,14 +41,148 @@ const SKILL_FINDING_SCHEMA = z.object({
   revisionGuide: z.string().min(1)
 });
 
+async function loadMcpAppHtml(): Promise<string> {
+  const htmlPath = process.env.TEXTTILT_MCP_APP_HTML
+    ? path.resolve(process.env.TEXTTILT_MCP_APP_HTML)
+    : path.resolve(__dirname, '../assets/analyzer.html');
+  return fs.readFile(htmlPath, 'utf8');
+}
+
 export function createTextTiltMcpServer(customDataDir?: string): McpServer {
   const dataDir = customDataDir ?? getDefaultDataDir(__dirname);
   const storage = createLocalStorage(dataDir);
 
   const server = new McpServer({
     name: 'texttilt-mcp',
-    version: '0.4.0'
+    version: '0.5.0'
   });
+
+  // 0. MCP App UI 리소스 등록 (SEP-1865: ui://texttilt/analyzer.html)
+  server.registerResource(
+    'texttilt-analyzer-app',
+    TEXTTILT_APP_URI,
+    {
+      title: 'TextTilt 분석기',
+      description:
+        '텍스트를 직접 붙여넣어 결정론적 기울기 지표·본문 하이라이트·MCP 리포트 저장을 실행할 수 있는 대화형 MCP App UI',
+      mimeType: APP_MIME_TYPE,
+      _meta: {
+        ui: {
+          prefersBorder: false
+        }
+      }
+    },
+    async () => {
+      const html = await loadMcpAppHtml();
+      return {
+        contents: [
+          {
+            uri: TEXTTILT_APP_URI,
+            mimeType: APP_MIME_TYPE,
+            text: html
+          }
+        ]
+      };
+    }
+  );
+
+  // 0-1. MCP App 실행 도구 (대화창 / 사이드 팬 / 사이드바에서 바로 열어 텍스트 붙여넣기 분석 가능)
+  server.registerTool(
+    'open_texttilt_app',
+    {
+      title: 'TextTilt 분석기 열기',
+      description:
+        '텍스트를 직접 붙여넣어 기울기·반복·문장 단조로움을 즉시 분석하고 리포트를 저장할 수 있는 대화형 TextTilt MCP 앱 화면을 엽니다.',
+      inputSchema: {
+        documentId: z
+          .string()
+          .optional()
+          .describe('초기에 불러올 로컬 문서 ID (생략 시 빈 입력창으로 열림)'),
+        text: z
+          .string()
+          .optional()
+          .describe('초기에 채워 넣고 바로 분석할 텍스트 (생략 가능)'),
+        preset: PRESET_SCHEMA.optional().describe(
+          '초기 프리셋 (proposal | speech | report)'
+        ),
+        sensitivity: z
+          .number()
+          .min(10)
+          .max(90)
+          .optional()
+          .describe('초기 민감도 (10~90, 기본 50)')
+      },
+      _meta: {
+        ui: {
+          resourceUri: TEXTTILT_APP_URI
+        },
+        'com.google.antigravity/ui': {
+          entrypoints: [
+            {
+              type: 'aux_pane',
+              title: 'TextTilt 분석기',
+              hideFloatingComposer: true
+            },
+            {
+              type: 'global',
+              title: 'TextTilt 분석기'
+            }
+          ]
+        }
+      }
+    },
+    async ({ documentId, text, preset, sensitivity }) => {
+      const documents = await storage.listDocuments();
+      const resolvedPreset: PresetId = preset ?? 'proposal';
+      const resolvedSensitivity = sensitivity ?? 50;
+
+      let initialText = text ?? '';
+      let resolvedDocId = documentId ?? 'mcp-app-input';
+
+      if (!initialText && documentId) {
+        const doc = await storage.readDocument(documentId);
+        if (doc) {
+          initialText = doc.content;
+          resolvedDocId = doc.id;
+        }
+      }
+
+      const analysis = initialText.trim()
+        ? analyzeText(initialText, {
+            preset: resolvedPreset,
+            sensitivity: resolvedSensitivity
+          })
+        : null;
+      const deterministicFindings = analysis
+        ? buildDeterministicFindings(analysis)
+        : [];
+
+      const payload = {
+        samples: SAMPLE_DOCUMENTS,
+        documents,
+        initialText,
+        documentId: resolvedDocId,
+        preset: resolvedPreset,
+        sensitivity: resolvedSensitivity,
+        analysis,
+        deterministicFindings
+      };
+
+      const summaryLine = analysis
+        ? `TextTilt 분석기를 열었습니다 (${resolvedDocId}, 전체 기울기 ${analysis.summary.overallTiltScore.toFixed(1)}점 ${analysis.summary.grade}).`
+        : 'TextTilt 분석기 화면을 열었습니다. 텍스트를 붙여넣거나 샘플/로컬 문서를 선택해 바로 기울기 분석을 실행할 수 있습니다.';
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: summaryLine
+          }
+        ],
+        structuredContent: payload
+      };
+    }
+  );
 
   // 1. 로컬 문서 목록 조회
   server.tool(
@@ -52,13 +191,15 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
     {},
     async () => {
       const documents = await storage.listDocuments();
+      const payload = { count: documents.length, documents };
       return {
         content: [
           {
             type: 'text',
-            text: JSON.stringify({ count: documents.length, documents }, null, 2)
+            text: JSON.stringify(payload, null, 2)
           }
-        ]
+        ],
+        structuredContent: payload
       };
     }
   );
@@ -95,7 +236,8 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
             type: 'text',
             text: JSON.stringify(doc, null, 2)
           }
-        ]
+        ],
+        structuredContent: doc as unknown as Record<string, unknown>
       };
     }
   );
@@ -167,22 +309,20 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
         sensitivity
       });
       const deterministicFindings = buildDeterministicFindings(analysis);
+      const payload = {
+        documentId: resolvedDocId,
+        analysis,
+        deterministicFindings
+      };
 
       return {
         content: [
           {
             type: 'text',
-            text: JSON.stringify(
-              {
-                documentId: resolvedDocId,
-                analysis,
-                deterministicFindings
-              },
-              null,
-              2
-            )
+            text: JSON.stringify(payload, null, 2)
           }
-        ]
+        ],
+        structuredContent: payload as unknown as Record<string, unknown>
       };
     }
   );
@@ -267,7 +407,6 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
         };
       }
 
-      // 저장 시 항상 공용 결정론적 엔진으로 최신 지표 계산을 보장
       const analysis = analyzeText(resolvedText, {
         preset: preset as PresetId,
         sensitivity
@@ -294,24 +433,22 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
       };
 
       const saved = await storage.saveReport(report);
+      const payload = {
+        saved: true,
+        reportId: saved.reportId,
+        filePath: path.join(storage.reportsDir, `${saved.reportId}.json`),
+        overallTiltScore: saved.analysis.summary.overallTiltScore,
+        findingCount: saved.findings.length
+      };
 
       return {
         content: [
           {
             type: 'text',
-            text: JSON.stringify(
-              {
-                saved: true,
-                reportId: saved.reportId,
-                filePath: path.join(storage.reportsDir, `${saved.reportId}.json`),
-                overallTiltScore: saved.analysis.summary.overallTiltScore,
-                findingCount: saved.findings.length
-              },
-              null,
-              2
-            )
+            text: JSON.stringify(payload, null, 2)
           }
-        ]
+        ],
+        structuredContent: payload
       };
     }
   );
@@ -323,13 +460,15 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
     {},
     async () => {
       const reports = await storage.listReports();
+      const payload = { count: reports.length, reports };
       return {
         content: [
           {
             type: 'text',
-            text: JSON.stringify({ count: reports.length, reports }, null, 2)
+            text: JSON.stringify(payload, null, 2)
           }
-        ]
+        ],
+        structuredContent: payload
       };
     }
   );
@@ -363,7 +502,8 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
             type: 'text',
             text: JSON.stringify(report, null, 2)
           }
-        ]
+        ],
+        structuredContent: report as unknown as Record<string, unknown>
       };
     }
   );

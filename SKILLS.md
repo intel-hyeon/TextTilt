@@ -26,6 +26,7 @@
 
 | 단계 | MCP 도구 이름 | 설명 |
 | --- | --- | --- |
+| 0 | `open_texttilt_app` | **대화형 MCP App UI(`ui://texttilt/analyzer.html`)** 실행 — Antigravity 사이드 팬/대화창/사이드바에서 텍스트를 직접 붙여넣어 기울기 분석·본문 하이라이트·리포트 저장 실행 |
 | 1 | `list_local_documents` | `data/documents/`의 로컬 `.md`/`.txt` 문서 목록 조회 |
 | 2 | `read_local_document` | 지정 문서 본문 및 메타데이터 읽기 |
 | 3 | `analyze_document` | `@texttilt/core` 결정론적 엔진 실행 → 4대 기울기 지표 + 규칙 기반 예비 진단 JSON 반환 |

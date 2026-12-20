@@ -52,7 +52,7 @@ flowchart TD
 ### 워크스페이스 구성
 - `packages/core`: 결정론적 구간/문장 분리, 한국어 조사 정규화, 4대 기울기 지표 계산, 프리셋/민감도 스케일링, 규칙 기반 진단, 경로 안전 로컬 파일 스토리지(`@texttilt/core/node-storage`)
 - `packages/server`: 로컬 PC 임시 API 서버 (`GET /api/health`, `POST /api/analyze`, `GET /api/documents`, `GET /api/documents/:id`, `GET/POST/DELETE /api/reports`, `GET/PATCH/DELETE /api/reports/:reportId`)
-- `packages/mcp`: 표준 MCP 서버 (6개 도구: `list_local_documents`, `read_local_document`, `analyze_document`, `save_diagnosis_report`, `list_diagnosis_reports`, `read_diagnosis_report`)
+- `packages/mcp`: 표준 MCP 서버 + **SEP-1865 대화형 MCP App UI** (`ui://texttilt/analyzer.html`, 7개 도구: `open_texttilt_app`, `list_local_documents`, `read_local_document`, `analyze_document`, `save_diagnosis_report`, `list_diagnosis_reports`, `read_diagnosis_report`)
 - `packages/web`: 모바일 퍼스트(390px 3-탭) → 데스크톱 단일 세로 집중형(`960px`) 확장 웹 앱
 
 ---
@@ -129,8 +129,9 @@ Antigravity의 전역 MCP 설정 파일(`~/.gemini/config/mcp_config.json`, Wind
 ```
 *(다른 PC에서 실행할 때는 위 경로를 해당 PC의 `TextTilt` 클론 절대 경로로 변경하세요.)*
 
-- **연결 확인 (Antigravity App):** 왼쪽 사이드바 **`Plugins` > `Installed` 탭 > `MCP Servers`**에서 `texttilt` 서버와 6개 도구를 확인합니다. *(목록에 보이지 않으면 새로고침 또는 앱 재시작, `Settings > General > Interface Layout`이 `Software Engineering`인지 확인)*
-- **연결 후 사용 예시:** 에이전트에게 `.agent/skills/texttilt-diagnose/SKILL.md` 지침에 따라 `"TextTilt MCP로 proposal-draft.md를 분석하고 진단 리포트를 저장해 줘"`라고 요청하면, 결정론적 분석과 비대필 구조 진단 리포트 저장이 자동으로 연동되며 웹 앱의 **`MCP 리포트 새로고침`**으로 즉시 열람할 수 있습니다.
+- **연결 확인 (Antigravity App):** 왼쪽 사이드바 **`Plugins` > `Installed` 탭 > `MCP Servers`**에서 `texttilt` 서버와 7개 도구(`open_texttilt_app` MCP App 포함)를 확인합니다. *(목록에 보이지 않으면 새로고침 또는 앱 재시작, `Settings > General > Interface Layout`이 `Software Engineering`인지 확인)*
+- **MCP App 직접 열기 (텍스트 붙여넣기 분석):** Antigravity 사이드 팬 `+` 메뉴·왼쪽 사이드바의 **`TextTilt 분석기`**를 클릭하거나 채팅창에서 `"TextTilt MCP 열어줘"`라고 요청하면 대화형 MCP App(`ui://texttilt/analyzer.html`)이 열려 별도 웹 브라우저 없이 텍스트를 붙여넣고 즉시 분석·하이라이트·리포트 저장을 실행할 수 있습니다.
+- **Agent Skill 연동 예시:** 에이전트에게 `.agent/skills/texttilt-diagnose/SKILL.md` 지침에 따라 `"TextTilt MCP로 proposal-draft.md를 분석하고 진단 리포트를 저장해 줘"`라고 요청하면, 결정론적 분석과 비대필 구조 진단 리포트 저장이 자동으로 연동되며 웹 앱의 **`MCP 리포트 새로고침`**으로 즉시 열람할 수 있습니다.
 
 ---
 

@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SAMPLE_DOCUMENTS, analyzeText } from '@texttilt/core';
-import { createTextTiltMcpServer } from '../server.js';
+import { createTextTiltMcpServer, TEXTTILT_APP_URI } from '../server.js';
 
 function parseToolText(result: unknown): Record<string, unknown> {
   const content = (result as { content: { type: string; text?: string }[] })
@@ -52,11 +52,12 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
     await fs.rm(tempDataDir, { recursive: true, force: true });
   });
 
-  it('registers all 6 TextTilt MCP tools', async () => {
+  it('registers all 7 TextTilt MCP tools including interactive MCP App open_texttilt_app and ui:// resource', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
+        'open_texttilt_app',
         'list_local_documents',
         'read_local_document',
         'analyze_document',
@@ -65,6 +66,29 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
         'read_diagnosis_report'
       ])
     );
+
+    const openTool = tools.find((t) => t.name === 'open_texttilt_app');
+    expect(
+      (openTool?._meta as { ui?: { resourceUri?: string } })?.ui?.resourceUri
+    ).toBe(TEXTTILT_APP_URI);
+
+    const { resources } = await client.listResources();
+    const appResource = resources.find((r) => r.uri === TEXTTILT_APP_URI);
+    expect(appResource?.mimeType).toBe('text/html;profile=mcp-app');
+
+    const readRes = await client.readResource({ uri: TEXTTILT_APP_URI });
+    const htmlBlock = readRes.contents[0] as { mimeType?: string; text?: string };
+    expect(htmlBlock.mimeType).toBe('text/html;profile=mcp-app');
+    expect(htmlBlock.text).toContain('TextTilt MCP 분석기');
+
+    const openRes = await client.callTool({
+      name: 'open_texttilt_app',
+      arguments: {}
+    });
+    const structured = (openRes as { structuredContent?: { documents?: unknown[]; initialText?: string } })
+      .structuredContent;
+    expect(structured?.documents?.length).toBe(2);
+    expect(structured?.initialText).toBe('');
   });
 
   it('completes document read -> deterministic analysis -> Skill report save & read cycle', async () => {
