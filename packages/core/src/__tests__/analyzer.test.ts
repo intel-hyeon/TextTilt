@@ -3,11 +3,13 @@ import {
   SAMPLE_DOCUMENTS,
   analyzeText,
   buildDeterministicFindings,
+  createAgentSkillReport,
   extractContentTokens,
   extractEndingPattern,
   resolveThresholds,
   splitSections,
-  splitSentences
+  splitSentences,
+  validateDiagnosisReportJson
 } from '../index.js';
 
 describe('@texttilt/core deterministic tokenizer & segmenter (2-1)', () => {
@@ -150,5 +152,35 @@ describe('@texttilt/core deterministic analysis engine (2-2 ~ 2-5, 2-7)', () => 
     expect(
       findings.some((f) => f.metricCategory === 'repetition_diversity')
     ).toBe(true);
+  });
+
+  it('validates valid DiagnosisReport JSON and rejects invalid report schemas', () => {
+    const proposal = SAMPLE_DOCUMENTS[0];
+    const analysis = analyzeText(proposal.content, {
+      preset: 'proposal',
+      sensitivity: 50
+    });
+    const report = createAgentSkillReport({
+      reportId: 'valid-check',
+      title: '유효성 테스트 리포트',
+      sourceDocumentId: proposal.id,
+      sourceText: proposal.content,
+      analysis
+    });
+
+    const okResult = validateDiagnosisReportJson(report);
+    expect(okResult.ok).toBe(true);
+    if (okResult.ok) {
+      expect(okResult.report.title).toBe('유효성 테스트 리포트');
+    }
+
+    expect(validateDiagnosisReportJson(null).ok).toBe(false);
+    expect(validateDiagnosisReportJson({ hello: 'world' }).ok).toBe(false);
+    expect(
+      validateDiagnosisReportJson({
+        ...report,
+        findings: [{ invalid: true }]
+      }).ok
+    ).toBe(false);
   });
 });

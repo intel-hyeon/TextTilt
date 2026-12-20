@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -14,6 +14,7 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
+  Upload,
   Wifi
 } from 'lucide-react';
 import {
@@ -22,6 +23,7 @@ import {
   SAMPLE_DOCUMENTS,
   getBasicTextStats,
   resolveThresholds,
+  validateDiagnosisReportJson,
   type AnalysisResult,
   type DeterministicFinding,
   type DiagnosisReport,
@@ -65,12 +67,32 @@ function sensitivityLabel(value: number): string {
   return `표준 (${value})`;
 }
 
+const LOCAL_REPORT_STORAGE_KEY = 'texttilt:active-report:v1';
+
+function readStoredActiveReport(): DiagnosisReport | null {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_REPORT_STORAGE_KEY);
+    if (!raw) return null;
+    const validated = validateDiagnosisReportJson(JSON.parse(raw));
+    return validated.ok ? validated.report : null;
+  } catch {
+    return null;
+  }
+}
+
 export function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>('input');
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
   const [text, setText] = useState<string>('');
   const [preset, setPreset] = useState<PresetId>('proposal');
   const [sensitivity, setSensitivity] = useState<number>(50);
+
+  const [activeReport, setActiveReport] = useState<DiagnosisReport | null>(() =>
+    typeof window !== 'undefined' ? readStoredActiveReport() : null
+  );
+  const [importErrorFile, setImportErrorFile] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const reportFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [serverStatus, setServerStatus] = useState<ServerStatus>('checking');
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -325,6 +347,58 @@ export function App() {
     }
   };
 
+  const handleChangeActiveReport = useCallback(
+    (next: DiagnosisReport | null) => {
+      setActiveReport(next);
+      try {
+        if (next) {
+          window.localStorage.setItem(
+            LOCAL_REPORT_STORAGE_KEY,
+            JSON.stringify(next)
+          );
+        } else {
+          window.localStorage.removeItem(LOCAL_REPORT_STORAGE_KEY);
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+    },
+    []
+  );
+
+  const handleImportReportFile = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      setImportNotice(null);
+      try {
+        const rawText = await file.text();
+        const parsed: unknown = JSON.parse(rawText);
+        const validated = validateDiagnosisReportJson(parsed);
+        if (!validated.ok) {
+          setImportErrorFile(file.name);
+          return;
+        }
+
+        const report = validated.report;
+        handleChangeActiveReport(report);
+        setSelectedSampleId(null);
+        setActiveLocalDocId(null);
+        setPreset(report.preset);
+        setSensitivity(report.sensitivity);
+        setText(report.sourceText);
+        setFocusedSectionIndex(null);
+        setFocusedKeyword(null);
+        setImportNotice(`"${report.title}" 리포트를 불러왔습니다.`);
+      } catch {
+        setImportErrorFile(file.name);
+      }
+    },
+    [handleChangeActiveReport]
+  );
+
   const handleLoadReportSource = useCallback((report: DiagnosisReport) => {
     setSelectedSampleId(null);
     setActiveLocalDocId(report.sourceDocumentId);
@@ -570,21 +644,44 @@ export function App() {
                 <Activity size={20} color="#1e293b" />
                 <h2 className="card-title">분석 대상 텍스트</h2>
               </div>
-              <button
-                type="button"
-                className="btn-clear"
-                onClick={handleClear}
-                disabled={
-                  text.length === 0 &&
-                  selectedSampleId === null &&
-                  activeLocalDocId === null
-                }
-              >
-                <Trash2 size={15} />
-                초기화
-              </button>
+              <div className="editor-header-actions">
+                <input
+                  ref={reportFileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="sr-only"
+                  aria-label="진단 리포트 JSON 파일 선택"
+                  onChange={(e) => void handleImportReportFile(e)}
+                />
+                <button
+                  type="button"
+                  className="btn-clear"
+                  onClick={() => reportFileInputRef.current?.click()}
+                >
+                  <Upload size={15} />
+                  리포트 불러오기
+                </button>
+                <button
+                  type="button"
+                  className="btn-clear"
+                  onClick={handleClear}
+                  disabled={
+                    text.length === 0 &&
+                    selectedSampleId === null &&
+                    activeLocalDocId === null
+                  }
+                >
+                  <Trash2 size={15} />
+                  초기화
+                </button>
+              </div>
             </div>
             <div className="card-body">
+              {importNotice && (
+                <div className="report-notice" style={{ marginBottom: 12 }}>
+                  {importNotice}
+                </div>
+              )}
               <div className="editor-toolbar">
                 <label htmlFor="texttilt-input" className="editor-label">
                   기획서·보고서·발표 대본을 그대로 붙여넣으세요
@@ -1019,9 +1116,7 @@ export function App() {
             <div className="card-header">
               <div className="card-title-group">
                 <Bot size={20} color="#1e293b" />
-                <h2 className="card-title">
-                  저장된 MCP · Agent Skill 진단 리포트
-                </h2>
+                <h2 className="card-title">진단 리포트</h2>
               </div>
             </div>
             <div className="card-body">
@@ -1033,6 +1128,8 @@ export function App() {
                   activeLocalDocId ?? selectedSampleId ?? 'direct-input'
                 }
                 currentAnalysis={analysis}
+                activeReport={activeReport}
+                onChangeActiveReport={handleChangeActiveReport}
                 onLoadReportSource={handleLoadReportSource}
                 onJumpToSkillFinding={handleJumpToSkillFinding}
               />
@@ -1040,6 +1137,31 @@ export function App() {
           </div>
         </section>
       </main>
+
+      {/* 잘못된 형식의 리포트 파일 업로드 시 클릭/터치로 닫히는 작은 경고 팝업 */}
+      {importErrorFile && (
+        <div
+          className="import-error-overlay"
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="리포트 불러오기 오류"
+          onClick={() => setImportErrorFile(null)}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            setImportErrorFile(null);
+          }}
+        >
+          <div className="import-error-popup">
+            <AlertTriangle size={20} color="#e11d48" />
+            <p className="import-error-message">
+              해당 <strong>{importErrorFile}</strong> 리포트를 불러올 수 없습니다.
+            </p>
+            <span className="import-error-hint">
+              클릭하거나 터치하면 닫힙니다.
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

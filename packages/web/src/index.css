@@ -1842,6 +1842,63 @@ input {
   font-size: 0.84rem;
 }
 
+/* Stage 7: Device-Local Report Actions & Import Error Popup */
+.editor-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-error-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.36);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  cursor: pointer;
+}
+
+.import-error-popup {
+  width: 100%;
+  max-width: 380px;
+  background: #ffffff;
+  border: 1.5px solid var(--coral-500);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.import-error-message {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--navy-900);
+  word-break: keep-all;
+}
+
+.import-error-message strong {
+  color: var(--coral-600);
+}
+
+.import-error-hint {
+  font-size: 0.8rem;
+  color: var(--slate-500);
+}
+
 /* Sample Selector Chips */
 .sample-strip {
   display: flex;

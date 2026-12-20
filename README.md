@@ -29,7 +29,7 @@
 4. **문장 패턴 단조로움**: 문장 길이 변동계수(CV) 및 동일 구간 내 연속 종결 어미(`~했습니다` 등) 반복 탐지
 5. **본문 형광펜 하이라이트 + 4대 지표 툴팁**: 편향된 단어와 문장에 형광펜 스타일 표시를 입히고, **마우스 오버(데스크톱) 또는 터치(모바일)** 시 **4대 지표 중 어디에 해당하는지(`●`/`○`)**와 정확한 수치 근거를 즉시 표시
 6. **문서 유형 프리셋 & 민감도 슬라이더**: `기획서` / `발표 대본` / `보고서` 기본 임계치와 민감도(`10`~`90`) 실시간 조절
-7. **로컬 MCP 서버 + Agent Skill 리포트 뷰어**: `data/documents/`의 로컬 문서를 읽어 결정론적으로 분석하고, `texttilt-diagnose` Skill이 생성한 비대필(`rewriteEntireDocument: false`) 진단 리포트를 `data/reports/`에 저장해 웹 앱에서 원문 형광펜과 함께 열람
+7. **로컬 MCP 서버 + 대화형 MCP App + 기기 로컬 진단 리포트**: 로그인 없이 동일 서버를 쓰는 기기 간 프라이버시를 지키기 위해 리포트는 기기 로컬 저장 및 **JSON 다운로드 / 리포트 불러오기**(스키마 검증 및 오류 팝업) 방식으로 동작하며, MCP App(`TextTilt 분석기`)에서도 동일하게 분석·다운로드·불러오기를 지원합니다.
 
 ---
 
@@ -120,7 +120,7 @@ npm run texttilt:mcp-add
    - 열린 `TextTilt MCP 분석기` 화면에 텍스트를 붙여넣고 **`기울기 분석 실행`**을 누르면 4대 기울기 지표, 구간별 편중 막대, 본문 하이라이트(4대 지표 툴팁), 기본 진단, MCP 리포트 저장까지 바로 실행됩니다.
 3. **Agent Skill(`texttilt-diagnose`) 연동 실행하기:**
    - 채팅창에 **`"TextTilt MCP로 final-speech.md를 분석하고, texttilt-diagnose 스킬 기준으로 진단 리포트를 저장해 줘"`**라고 입력합니다.
-   - 저장된 리포트는 웹 앱(`http://localhost:5173`) 하단의 **`MCP 리포트 새로고침`**을 누르면 즉시 열람할 수 있습니다.
+   - `data/reports/`에 저장된 리포트 JSON 파일은 웹 앱(`http://localhost:5173`) 또는 MCP App 상단 **`분석 대상 텍스트 > 리포트 불러오기`**에서 바로 열어 원문 하이라이트와 함께 확인할 수 있습니다. *(기기 간 리포트 노출을 방지하기 위해 서버 공용 목록 대신 기기 로컬 저장 + JSON 파일 입출력 방식을 사용합니다.)*
 
 ### 5-3. 수동 `mcp_config.json` 추가 예시 및 1초 프로토콜 데모
 자동 추가(`npm run texttilt:mcp-add`) 대신 수동으로 `~/.gemini/config/mcp_config.json`의 `mcpServers` 객체 안에 아래 `texttilt` 항목만 추가해도 됩니다.
@@ -156,10 +156,10 @@ npm test       # Vitest 단위 테스트 + HTTP API 통합 테스트 + MCP 통�
 npm run build  # 4개 패키지 TypeScript 타입체크 + Vite 프로덕션 번들 검증
 ```
 
-### 테스트 결과 요약 (총 3개 테스트 스위트 · 19개 테스트 통과)
+### 테스트 결과 요약 (총 3개 테스트 스위트 · 20개 테스트 통과)
 | 테스트 파일 | 범위 | 항목 수 | 주요 검증 내용 |
 | --- | --- | --- | --- |
-| `packages/core/src/__tests__/analyzer.test.ts` | 단위 테스트 | 10건 | 한/영 혼합·버전/숫자 보호 분리, 빈 입력·단일 구간 경계값, 동일 입력 5회 100% 재현성, 샘플 3종 편중·반복·단조로움 탐지, 프리셋/민감도 임계치, 규칙 기반 진단 생성 |
+| `packages/core/src/__tests__/analyzer.test.ts` | 단위 테스트 | 11건 | 한/영 혼합·버전/숫자 보호 분리, 빈 입력·단일 구간 경계값, 동일 입력 5회 100% 재현성, 샘플 3종 편중·반복·단조로움 탐지, 프리셋/민감도 임계치, 규칙 기반 진단, `validateDiagnosisReportJson` 스키마 검증 |
 | `packages/server/src/__tests__/server.integration.test.ts` | API 통합 테스트 | 6건 | `/api/health`, `/api/analyze` 결정론적 일치, `/api/documents` 읽기 및 경로 이탈(`../`) 400 차단, `/api/reports` 유형별(`agent_skill`/`deterministic_snapshot`) 저장·이름 수정(`PATCH`)·개별 삭제·전체 삭제 |
 | `packages/mcp/src/__tests__/mcp.integration.test.ts` | MCP 통합 테스트 | 3건 | 7개 MCP 도구 및 `ui://texttilt/analyzer.html` MCP App 리소스 검증, E2E 분석·리포트 저장 흐름, `npm run texttilt:mcp-add` 비파괴적 추가 검증 |
 

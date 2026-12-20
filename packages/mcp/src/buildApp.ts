@@ -153,9 +153,56 @@ async function buildMcpAppHtml() {
     .finding-ev, .finding-guide { margin: 4px 0 0; font-size: 12.5px; }
     .balanced-box { padding: 12px; border-radius: 10px; background: #ecfdf5; color: #065f46; font-weight: 600; }
     .save-row { display: flex; flex-wrap: wrap; gap: 8px; }
-    .save-row input[type="text"] {
+    .save-row input[type="text"], .memo-input, .rename-row input[type="text"] {
       flex: 1; min-width: 180px; padding: 8px 10px; border-radius: 9px;
       border: 1.5px solid var(--border); background: var(--bg); color: var(--text); font: inherit;
+    }
+    .memo-input { width: 100%; font-size: 12.5px; }
+    .row-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .type-toggle {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px;
+      background: var(--surface-alt); padding: 4px; border-radius: 9px;
+    }
+    .type-btn {
+      padding: 7px 10px; border: none; border-radius: 7px; background: transparent;
+      color: var(--muted); font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .type-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+    .report-card {
+      padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .report-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .report-card-title-area { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 6px; }
+    .title-row, .rename-row, .report-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .report-title { margin: 0; font-size: 15px; font-weight: 800; }
+    .badge-skill { background: #e0e7ff; color: #3730a3; }
+    .badge-snap { background: #e2e8f0; color: #334155; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-danger {
+      padding: 6px 10px; border-radius: 9px; border: 1px solid #f43f5e;
+      background: #fff; color: #e11d48; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .overall-box { padding: 11px 12px; border-radius: 10px; background: #0f172a; color: #f8fafc; }
+    .overall-box > strong { display: block; font-size: 11.5px; color: #fde68a; margin-bottom: 4px; }
+    .overall-box p { margin: 0; font-size: 13px; line-height: 1.55; }
+    .import-overlay {
+      position: fixed; inset: 0; z-index: 120; background: rgba(15,23,42,0.42);
+      display: grid; place-items: center; padding: 16px; cursor: pointer;
+    }
+    .import-overlay[hidden] { display: none; }
+    .import-popup {
+      width: 100%; max-width: 340px; background: #fff; color: #0f172a;
+      border: 1.5px solid #f43f5e; border-radius: 14px; padding: 18px 16px;
+      text-align: center; box-shadow: 0 16px 36px rgba(15,23,42,0.28);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .import-popup p { margin: 0; font-size: 13.5px; word-break: keep-all; }
+    .import-popup strong { color: #e11d48; }
+    .import-popup span { font-size: 11.5px; color: #64748b; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
     }
     .hl-tooltip {
       position: fixed; z-index: 90; width: 320px; max-width: calc(100vw - 24px);
@@ -186,7 +233,11 @@ async function buildMcpAppHtml() {
     <section class="panel">
       <div class="row">
         <strong>분석 대상 텍스트</strong>
-        <button id="mcp-clear-btn" type="button" class="btn-ghost">초기화</button>
+        <div class="row-actions">
+          <input id="mcp-import-file" type="file" accept=".json,application/json" class="sr-only" />
+          <button id="mcp-import-btn" type="button" class="btn-ghost">리포트 불러오기</button>
+          <button id="mcp-clear-btn" type="button" class="btn-ghost">초기화</button>
+        </div>
       </div>
 
       <textarea id="mcp-textarea" placeholder="여기에 분석할 텍스트를 붙여넣으세요. 문단은 빈 줄로 구분됩니다."></textarea>
@@ -213,9 +264,16 @@ async function buildMcpAppHtml() {
     <div id="mcp-status" class="alert alert-ok" hidden></div>
 
     <div id="mcp-results"></div>
+    <div id="mcp-report-panel"></div>
   </div>
 
   <div id="mcp-tooltip" class="hl-tooltip" role="tooltip" hidden></div>
+  <div id="mcp-import-error-overlay" class="import-overlay" role="alertdialog" aria-modal="true" hidden>
+    <div class="import-popup">
+      <p id="mcp-import-error-msg"></p>
+      <span>클릭하거나 터치하면 닫힙니다.</span>
+    </div>
+  </div>
   <script>${jsCode}</script>
 </body>
 </html>

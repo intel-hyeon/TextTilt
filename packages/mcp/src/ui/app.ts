@@ -4,22 +4,22 @@ import {
   applyHostStyleVariables
 } from '@modelcontextprotocol/ext-apps';
 import {
+  createAgentSkillReport,
+  createDeterministicSnapshotReport,
   normalizeKoreanToken,
+  validateDiagnosisReportJson,
   type AnalysisResult,
   type DeterministicFinding,
+  type DiagnosisReport,
   type EndingRun,
   type KeywordMetric,
-  type LocalDocumentMeta,
   type PresetId,
-  type SampleDocument,
   type SectionMetric,
   type SentenceMetric,
   type SeverityLevel
 } from '@texttilt/core';
 
 interface AppBootstrapPayload {
-  samples: SampleDocument[];
-  documents: LocalDocumentMeta[];
   initialText?: string;
   preset?: PresetId;
   sensitivity?: number;
@@ -40,6 +40,8 @@ type IndicatorKey =
   | 'repetition_diversity'
   | 'sentence_monotony';
 
+type ReportSourceType = 'agent_skill' | 'deterministic_snapshot';
+
 const FOUR_INDICATORS: { key: IndicatorKey; label: string }[] = [
   { key: 'overall_tilt', label: '전체 기울기' },
   { key: 'length_skew', label: '구간 분량 편중' },
@@ -48,44 +50,51 @@ const FOUR_INDICATORS: { key: IndicatorKey; label: string }[] = [
 ];
 
 const TOKEN_SCAN_REGEX = /[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*/gu;
+const UNTITLED_BASE = '이름 없는 리포트';
 
 const state: {
-  samples: SampleDocument[];
-  documents: LocalDocumentMeta[];
   text: string;
   sourceDocId: string;
-  selectedSampleId: string | null;
-  selectedLocalDocId: string | null;
   preset: PresetId;
   sensitivity: number;
   analysis: AnalysisResult | null;
   findings: DeterministicFinding[];
   analyzing: boolean;
-  saving: boolean;
-  reportTitle: string;
+  draftType: ReportSourceType;
+  draftTitle: string;
+  isCustomDraftTitle: boolean;
+  draftMemo: string;
+  usedUntitled: string[];
+  activeReport: DiagnosisReport | null;
+  isRenaming: boolean;
+  renameValue: string;
   statusMsg: string;
   errorMsg: string;
+  importErrorFile: string | null;
   canSendMessage: boolean;
 } = {
-  samples: [],
-  documents: [],
   text: '',
   sourceDocId: 'mcp-app-input',
-  selectedSampleId: null,
-  selectedLocalDocId: null,
   preset: 'proposal',
   sensitivity: 50,
   analysis: null,
   findings: [],
   analyzing: false,
-  saving: false,
-  reportTitle: '',
+  draftType: 'agent_skill',
+  draftTitle: UNTITLED_BASE,
+  isCustomDraftTitle: false,
+  draftMemo: '',
+  usedUntitled: [],
+  activeReport: null,
+  isRenaming: false,
+  renameValue: '',
   statusMsg: '',
   errorMsg: '',
+  importErrorFile: null,
   canSendMessage: false
 };
 
-const app = new App({ name: 'TextTilt', version: '0.5.0' }, {});
+const app = new App({ name: 'TextTilt', version: '0.6.0' }, {});
 
 function escapeHtml(raw: string): string {
   return raw
@@ -109,6 +118,49 @@ function severityText(level: SeverityLevel): string {
   return '균형';
 }
 
+function getNextUntitledName(): string {
+  const used = new Set(state.usedUntitled.map((t) => t.trim()));
+  if (state.activeReport?.title?.trim()) {
+    used.add(state.activeReport.title.trim());
+  }
+  if (!used.has(UNTITLED_BASE)) return UNTITLED_BASE;
+  let seq = 1;
+  while (used.has(`${UNTITLED_BASE} (${seq})`)) seq += 1;
+  return `${UNTITLED_BASE} (${seq})`;
+}
+
+function sanitizeFilename(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '')
+    .replace(/\s+/g, '-')
+    .slice(0, 64);
+  return cleaned || 'texttilt-report';
+}
+
+function downloadReportJson(report: DiagnosisReport) {
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  const filename = `${sanitizeFilename(report.title)}.json`;
+  try {
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    const link = document.createElement('a');
+    link.href = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+}
+
 function parseToolJson<T>(result: unknown): T | null {
   const res = result as {
     structuredContent?: unknown;
@@ -130,8 +182,6 @@ function parseToolJson<T>(result: unknown): T | null {
 
 function applyBootstrap(data: AppBootstrapPayload | null) {
   if (!data) return;
-  if (Array.isArray(data.samples)) state.samples = data.samples;
-  if (Array.isArray(data.documents)) state.documents = data.documents;
   if (typeof data.initialText === 'string' && data.initialText.length > 0) {
     state.text = data.initialText;
   }
@@ -194,83 +244,90 @@ async function runAnalyzeViaMcp() {
   }
 }
 
-async function saveReportViaMcp() {
+function createLocalReport() {
   if (!state.analysis || !state.text.trim()) return;
-  state.saving = true;
+  const fallbackTitle = getNextUntitledName();
+  const title = state.draftTitle.trim() || fallbackTitle;
+  const reportId = `local-mcp-${Date.now()}`;
+
+  const report: DiagnosisReport =
+    state.draftType === 'agent_skill'
+      ? createAgentSkillReport({
+          reportId,
+          title,
+          sourceDocumentId: state.sourceDocId,
+          sourceText: state.text,
+          analysis: state.analysis,
+          customOverallDiagnosis: state.draftMemo.trim() || undefined
+        })
+      : createDeterministicSnapshotReport({
+          reportId,
+          title,
+          sourceDocumentId: state.sourceDocId,
+          sourceText: state.text,
+          analysis: state.analysis
+        });
+
+  state.activeReport = report;
+  state.isRenaming = false;
+  state.renameValue = report.title;
+  if (title === UNTITLED_BASE || /^이름 없는 리포트 \(\d+\)$/.test(title)) {
+    if (!state.usedUntitled.includes(title)) {
+      state.usedUntitled.push(title);
+    }
+  }
+  state.draftMemo = '';
+  state.isCustomDraftTitle = false;
+  state.draftTitle = getNextUntitledName();
+  state.errorMsg = '';
+  state.statusMsg = `"${report.title}" 리포트가 작성되었습니다. JSON 다운로드로 이 기기에 보관할 수 있습니다.`;
+  renderAlerts();
+  renderReportPanel();
+}
+
+async function handleImportReportFile(file: File) {
   state.errorMsg = '';
   state.statusMsg = '';
-  renderAlerts();
-
   try {
-    const existingRes = await app.callServerTool({
-      name: 'list_diagnosis_reports',
-      arguments: {}
-    });
-    const existingList =
-      parseToolJson<{ reports: { title: string }[] }>(existingRes)?.reports ?? [];
-    const existingSet = new Set(existingList.map((r) => r.title.trim()));
-
-    let title = state.reportTitle.trim();
-    if (!title) {
-      if (!existingSet.has('이름 없는 리포트')) {
-        title = '이름 없는 리포트';
-      } else {
-        let idx = 1;
-        while (existingSet.has(`이름 없는 리포트 (${idx})`)) idx += 1;
-        title = `이름 없는 리포트 (${idx})`;
-      }
+    const raw = await file.text();
+    const parsed: unknown = JSON.parse(raw);
+    const validated = validateDiagnosisReportJson(parsed);
+    if (!validated.ok) {
+      state.importErrorFile = file.name;
+      renderImportErrorPopup();
+      return;
     }
 
-    const findingsPayload = state.findings.map((item) => ({
-      sectionIndex: item.sectionIndex,
-      keywordTerm: item.keywordTerm,
-      targetType:
-        item.metricCategory === 'sentence_monotony'
-          ? 'sentence_monotony'
-          : item.metricCategory === 'repetition_diversity'
-            ? item.evidence.includes('집중')
-              ? 'keyword_cluster'
-              : 'keyword_repetition'
-            : 'length_skew',
-      metricLabel: item.metricLabel,
-      severity: item.severity,
-      metricEvidence: item.evidence,
-      revisionGuide: item.revisionGuide
+    const report = validated.report;
+    state.activeReport = report;
+    state.isRenaming = false;
+    state.renameValue = report.title;
+    state.text = report.sourceText;
+    state.preset = report.preset;
+    state.sensitivity = report.sensitivity;
+    state.sourceDocId = report.sourceDocumentId;
+    state.analysis = report.analysis;
+    state.findings = report.findings.map((f, idx) => ({
+      id: `imported-${idx}`,
+      metricCategory:
+        f.targetType === 'length_skew'
+          ? 'length_skew'
+          : f.targetType === 'sentence_monotony'
+            ? 'sentence_monotony'
+            : 'repetition_diversity',
+      metricLabel: f.metricLabel,
+      severity: f.severity,
+      title: f.metricLabel,
+      evidence: f.metricEvidence,
+      revisionGuide: f.revisionGuide,
+      sectionIndex: f.sectionIndex,
+      keywordTerm: f.keywordTerm
     }));
-
-    const overallDiagnosis =
-      state.findings.length === 0
-        ? `전체 기울기 점수 ${state.analysis.summary.overallTiltScore.toFixed(1)}점(${state.analysis.summary.grade})으로 현재 임계치 기준에서 균형 잡힌 구조입니다.`
-        : `전체 기울기 점수 ${state.analysis.summary.overallTiltScore.toFixed(1)}점(${state.analysis.summary.grade}, 심각 ${state.analysis.summary.criticalCount}건·주의 ${state.analysis.summary.warningCount}건)입니다. 최우선 점검 항목은 "${state.findings[0].title}"입니다.`;
-
-    const saveRes = await app.callServerTool({
-      name: 'save_diagnosis_report',
-      arguments: {
-        title,
-        sourceText: state.text,
-        preset: state.preset,
-        sensitivity: state.sensitivity,
-        overallDiagnosis,
-        findings: findingsPayload
-      }
-    });
-
-    if (saveRes.isError) {
-      throw new Error('MCP 리포트 저장에 실패했습니다.');
-    }
-
-    state.statusMsg = `리포트 "${title}"이(가) data/reports/에 저장되었습니다.`;
-    state.reportTitle = '';
-    const titleEl = document.getElementById(
-      'mcp-report-title'
-    ) as HTMLInputElement | null;
-    if (titleEl) titleEl.value = '';
-    renderAlerts();
-  } catch (err) {
-    state.errorMsg = (err as Error).message || '리포트 저장 중 오류가 발생했습니다.';
-    renderAlerts();
-  } finally {
-    state.saving = false;
+    state.statusMsg = `"${report.title}" 리포트를 불러왔습니다.`;
+    renderAll();
+  } catch {
+    state.importErrorFile = file.name;
+    renderImportErrorPopup();
   }
 }
 
@@ -543,6 +600,212 @@ function renderAlerts() {
   }
 }
 
+function renderImportErrorPopup() {
+  const overlay = document.getElementById('mcp-import-error-overlay');
+  const msgEl = document.getElementById('mcp-import-error-msg');
+  if (!overlay || !msgEl) return;
+
+  if (!state.importErrorFile) {
+    overlay.hidden = true;
+    return;
+  }
+
+  msgEl.innerHTML = `해당 <strong>${escapeHtml(state.importErrorFile)}</strong> 리포트를 불러올 수 없습니다.`;
+  overlay.hidden = false;
+}
+
+function renderReportPanel() {
+  const host = document.getElementById('mcp-report-panel');
+  if (!host) return;
+
+  const nextDefault = getNextUntitledName();
+  if (!state.isCustomDraftTitle) {
+    state.draftTitle = nextDefault;
+  }
+
+  const r = state.activeReport;
+  const activeReportHtml = !r
+    ? `<div class="empty-box"><strong>표시 중인 진단 리포트가 없습니다</strong><span>위에서 리포트를 작성하거나 상단의 <b>리포트 불러오기</b>로 JSON 파일을 열어 확인하세요.</span></div>`
+    : `
+      <div class="report-card">
+        <div class="report-card-head">
+          <div class="report-card-title-area">
+            <span class="badge ${r.sourceType === 'agent_skill' ? 'badge-skill' : 'badge-snap'}">
+              ${r.sourceType === 'agent_skill' ? 'Agent Skill (texttilt-diagnose)' : '결정론적 스냅샷'}
+            </span>
+            ${
+              state.isRenaming
+                ? `<div class="rename-row">
+                    <input id="mcp-rename-input" type="text" value="${escapeHtml(state.renameValue)}" />
+                    <button id="mcp-rename-save" type="button" class="btn-primary btn-sm">저장</button>
+                    <button id="mcp-rename-cancel" type="button" class="btn-ghost btn-sm">취소</button>
+                  </div>`
+                : `<div class="title-row">
+                    <h4 class="report-title">${escapeHtml(r.title)}</h4>
+                    <button id="mcp-rename-start" type="button" class="btn-ghost btn-sm">이름 수정</button>
+                  </div>`
+            }
+          </div>
+          <div class="report-card-actions">
+            <button id="mcp-download-btn" type="button" class="btn-primary btn-sm">JSON 다운로드</button>
+            <button id="mcp-delete-report-btn" type="button" class="btn-danger btn-sm">삭제</button>
+          </div>
+        </div>
+
+        <div class="overall-box">
+          <strong>종합 구조 진단 요약</strong>
+          <p>${formatSectionBold(r.overallDiagnosis)}</p>
+        </div>
+
+        <div class="finding-list">
+          ${r.findings
+            .map(
+              (f, idx) => `
+            <div class="finding-item f-${f.severity}">
+              <div class="finding-head">
+                <span class="badge sev-${f.severity}">${severityText(f.severity)}</span>
+                <span class="metric-tag">${escapeHtml(f.metricLabel)}</span>
+                <strong>${idx + 1}.</strong>
+              </div>
+              <p class="finding-ev"><b>지표 근거:</b> ${formatSectionBold(f.metricEvidence)}</p>
+              <p class="finding-guide"><b>개선 가이드:</b> ${formatSectionBold(f.revisionGuide)}</p>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+  host.innerHTML = `
+    <div class="panel">
+      <h3>진단 리포트</h3>
+      <div class="type-toggle" role="group" aria-label="리포트 유형 선택">
+        <button type="button" class="type-btn ${state.draftType === 'agent_skill' ? 'active' : ''}" data-rtype="agent_skill">Agent Skill 진단</button>
+        <button type="button" class="type-btn ${state.draftType === 'deterministic_snapshot' ? 'active' : ''}" data-rtype="deterministic_snapshot">결정론적 스냅샷</button>
+      </div>
+      <div class="save-row">
+        <input id="mcp-report-title" type="text" value="${escapeHtml(state.draftTitle)}" placeholder="${escapeHtml(nextDefault)}" />
+        <button id="mcp-create-report-btn" type="button" class="btn-primary" ${!state.analysis || !state.text.trim() ? 'disabled' : ''}>리포트 작성</button>
+        ${
+          state.canSendMessage
+            ? `<button id="mcp-ask-skill-btn" type="button" class="btn-ghost" ${!state.analysis || !state.text.trim() ? 'disabled' : ''}>대화창에 Skill 심화 진단 요청</button>`
+            : ''
+        }
+      </div>
+      ${
+        state.draftType === 'agent_skill'
+          ? `<input id="mcp-report-memo" type="text" class="memo-input" value="${escapeHtml(state.draftMemo)}" placeholder="종합 진단 요약 메모(비워두면 자동 생성)" />`
+          : ''
+      }
+      ${activeReportHtml}
+    </div>
+  `;
+
+  host.querySelectorAll<HTMLButtonElement>('[data-rtype]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.draftType = btn.dataset.rtype as ReportSourceType;
+      renderReportPanel();
+    });
+  });
+
+  const titleInput = document.getElementById(
+    'mcp-report-title'
+  ) as HTMLInputElement | null;
+  titleInput?.addEventListener('input', () => {
+    state.draftTitle = titleInput.value;
+    state.isCustomDraftTitle = true;
+  });
+  titleInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      createLocalReport();
+    }
+  });
+
+  const memoInput = document.getElementById(
+    'mcp-report-memo'
+  ) as HTMLInputElement | null;
+  memoInput?.addEventListener('input', () => {
+    state.draftMemo = memoInput.value;
+  });
+
+  document
+    .getElementById('mcp-create-report-btn')
+    ?.addEventListener('click', () => createLocalReport());
+
+  document
+    .getElementById('mcp-ask-skill-btn')
+    ?.addEventListener('click', () => void askAgentDeepDiagnosis());
+
+  document
+    .getElementById('mcp-download-btn')
+    ?.addEventListener('click', () => {
+      if (state.activeReport) downloadReportJson(state.activeReport);
+    });
+
+  document
+    .getElementById('mcp-delete-report-btn')
+    ?.addEventListener('click', () => {
+      if (!state.activeReport) return;
+      const oldTitle = state.activeReport.title;
+      state.activeReport = null;
+      state.isRenaming = false;
+      state.statusMsg = `"${oldTitle}" 리포트가 삭제되었습니다.`;
+      renderAlerts();
+      renderReportPanel();
+    });
+
+  document
+    .getElementById('mcp-rename-start')
+    ?.addEventListener('click', () => {
+      if (!state.activeReport) return;
+      state.renameValue = state.activeReport.title;
+      state.isRenaming = true;
+      renderReportPanel();
+    });
+
+  const renameInput = document.getElementById(
+    'mcp-rename-input'
+  ) as HTMLInputElement | null;
+  renameInput?.addEventListener('input', () => {
+    state.renameValue = renameInput.value;
+  });
+  const submitRename = () => {
+    if (!state.activeReport) return;
+    const trimmed = state.renameValue.trim();
+    if (!trimmed) {
+      state.errorMsg = '리포트 이름을 비워둘 수 없습니다.';
+      renderAlerts();
+      return;
+    }
+    state.activeReport = { ...state.activeReport, title: trimmed };
+    state.isRenaming = false;
+    state.errorMsg = '';
+    state.statusMsg = `리포트 이름이 "${trimmed}"(으)로 수정되었습니다.`;
+    renderAlerts();
+    renderReportPanel();
+  };
+  renameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitRename();
+    } else if (e.key === 'Escape') {
+      state.isRenaming = false;
+      renderReportPanel();
+    }
+  });
+  document
+    .getElementById('mcp-rename-save')
+    ?.addEventListener('click', submitRename);
+  document
+    .getElementById('mcp-rename-cancel')
+    ?.addEventListener('click', () => {
+      state.isRenaming = false;
+      renderReportPanel();
+    });
+}
+
 function renderResults() {
   const container = document.getElementById('mcp-results');
   if (!container) return;
@@ -557,6 +820,7 @@ function renderResults() {
         <strong>텍스트를 붙여넣고 "기울기 분석 실행"을 눌러보세요</strong>
       </div>
     `;
+    renderReportPanel();
     return;
   }
 
@@ -715,40 +979,15 @@ function renderResults() {
       <h3>기본 진단</h3>
       <div class="finding-list">${findingsHtml}</div>
     </div>
-
-    <div class="panel save-panel">
-      <h3>MCP 리포트 저장</h3>
-      <div class="save-row">
-        <input id="mcp-report-title" type="text" value="${escapeHtml(state.reportTitle)}" placeholder="이름 없는 리포트" />
-        <button id="mcp-save-btn" type="button" class="btn-primary">리포트 저장</button>
-        ${
-          state.canSendMessage
-            ? '<button id="mcp-ask-skill-btn" type="button" class="btn-ghost">대화창에 Skill 심화 진단 요청</button>'
-            : ''
-        }
-      </div>
-    </div>
   `;
 
-  const titleInput = document.getElementById(
-    'mcp-report-title'
-  ) as HTMLInputElement | null;
-  titleInput?.addEventListener('input', () => {
-    state.reportTitle = titleInput.value;
-  });
-
-  document
-    .getElementById('mcp-save-btn')
-    ?.addEventListener('click', () => void saveReportViaMcp());
-
-  document
-    .getElementById('mcp-ask-skill-btn')
-    ?.addEventListener('click', () => void askAgentDeepDiagnosis());
+  renderReportPanel();
 }
 
 function renderAll() {
   syncInputsFromState();
   renderAlerts();
+  renderImportErrorPopup();
   renderResults();
 }
 
@@ -758,18 +997,37 @@ function bindStaticListeners() {
   ) as HTMLTextAreaElement | null;
   textarea?.addEventListener('input', () => {
     state.text = textarea.value;
-    state.selectedSampleId = null;
-    state.selectedLocalDocId = null;
     state.sourceDocId = 'mcp-app-input';
     syncInputsFromState();
+  });
+
+  const fileInput = document.getElementById(
+    'mcp-import-file'
+  ) as HTMLInputElement | null;
+  document
+    .getElementById('mcp-import-btn')
+    ?.addEventListener('click', () => fileInput?.click());
+  fileInput?.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (file) void handleImportReportFile(file);
+  });
+
+  const errorOverlay = document.getElementById('mcp-import-error-overlay');
+  errorOverlay?.addEventListener('click', () => {
+    state.importErrorFile = null;
+    renderImportErrorPopup();
+  });
+  errorOverlay?.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    state.importErrorFile = null;
+    renderImportErrorPopup();
   });
 
   document
     .getElementById('mcp-clear-btn')
     ?.addEventListener('click', () => {
       state.text = '';
-      state.selectedSampleId = null;
-      state.selectedLocalDocId = null;
       state.analysis = null;
       state.findings = [];
       state.errorMsg = '';
@@ -801,7 +1059,6 @@ function bindStaticListeners() {
     if (state.text.trim()) void runAnalyzeViaMcp();
   });
 
-  // Delegated hover & click tooltip for highlighter marks/sentences
   const resultsEl = document.getElementById('mcp-results');
   resultsEl?.addEventListener('mouseover', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-tip-id]');
@@ -859,7 +1116,7 @@ async function init() {
   if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
   const caps = app.getHostCapabilities();
   state.canSendMessage = Boolean(caps?.message);
-  if (state.analysis) renderResults();
+  renderReportPanel();
 }
 
 void init();

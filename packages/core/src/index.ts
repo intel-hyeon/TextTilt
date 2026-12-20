@@ -25,10 +25,12 @@ export {
 export {
   createAgentSkillReport,
   createDeterministicSnapshotReport,
+  validateDiagnosisReportJson,
   type DiagnosisReport,
   type DiagnosisReportSummary,
   type LocalDocumentDetail,
   type LocalDocumentMeta,
+  type ReportValidationResult,
   type SkillFinding,
   type SkillTargetType
 } from './reports.js';

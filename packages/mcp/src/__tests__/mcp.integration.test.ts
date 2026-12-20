@@ -86,6 +86,8 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
     );
     expect(htmlBlock.text).not.toContain('mcp-sample-chips');
     expect(htmlBlock.text).not.toContain('비워두면 자동 순번');
+    expect(htmlBlock.text).toContain('리포트 불러오기');
+    expect(htmlBlock.text).toContain('mcp-import-error-overlay');
 
     const openRes = await client.callTool({
       name: 'open_texttilt_app',

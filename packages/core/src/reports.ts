@@ -245,3 +245,134 @@ export function createAgentSkillReport(params: {
     }
   };
 }
+
+const VALID_PRESETS = new Set(['proposal', 'speech', 'report']);
+const VALID_SOURCE_TYPES = new Set(['agent_skill', 'deterministic_snapshot']);
+const VALID_TARGET_TYPES = new Set([
+  'length_skew',
+  'keyword_repetition',
+  'keyword_cluster',
+  'sentence_monotony'
+]);
+const VALID_SEVERITIES = new Set(['normal', 'warning', 'critical']);
+
+export type ReportValidationResult =
+  | { ok: true; report: DiagnosisReport }
+  | { ok: false; reason: string };
+
+/**
+ * 불러온 JSON 객체가 TextTilt DiagnosisReport 표준 스키마와 일치하는지 엄격하게 검증합니다.
+ */
+export function validateDiagnosisReportJson(
+  raw: unknown
+): ReportValidationResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, reason: 'JSON 최상위 구조가 객체가 아닙니다.' };
+  }
+
+  const obj = raw as Record<string, unknown>;
+
+  if (typeof obj.reportId !== 'string' || !obj.reportId.trim()) {
+    return { ok: false, reason: 'reportId 필드가 누락되었거나 문자열이 아닙니다.' };
+  }
+  if (typeof obj.title !== 'string' || !obj.title.trim()) {
+    return { ok: false, reason: 'title 필드가 누락되었거나 문자열이 아닙니다.' };
+  }
+  if (
+    typeof obj.sourceType !== 'string' ||
+    !VALID_SOURCE_TYPES.has(obj.sourceType)
+  ) {
+    return { ok: false, reason: 'sourceType 값이 올바르지 않습니다.' };
+  }
+  if (typeof obj.preset !== 'string' || !VALID_PRESETS.has(obj.preset)) {
+    return { ok: false, reason: 'preset 값이 올바르지 않습니다.' };
+  }
+  if (
+    typeof obj.sensitivity !== 'number' ||
+    Number.isNaN(obj.sensitivity) ||
+    obj.sensitivity < 10 ||
+    obj.sensitivity > 90
+  ) {
+    return { ok: false, reason: 'sensitivity 값이 올바르지 않습니다.' };
+  }
+  if (typeof obj.sourceText !== 'string') {
+    return { ok: false, reason: 'sourceText 필드가 문자열이 아닙니다.' };
+  }
+  if (
+    typeof obj.overallDiagnosis !== 'string' ||
+    !obj.overallDiagnosis.trim()
+  ) {
+    return { ok: false, reason: 'overallDiagnosis 필드가 누락되었습니다.' };
+  }
+
+  if (!Array.isArray(obj.findings)) {
+    return { ok: false, reason: 'findings 필드가 배열이 아닙니다.' };
+  }
+  for (const item of obj.findings) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return { ok: false, reason: 'findings 항목 형식이 올바르지 않습니다.' };
+    }
+    const f = item as Record<string, unknown>;
+    if (
+      typeof f.targetType !== 'string' ||
+      !VALID_TARGET_TYPES.has(f.targetType) ||
+      typeof f.metricLabel !== 'string' ||
+      !f.metricLabel.trim() ||
+      typeof f.severity !== 'string' ||
+      !VALID_SEVERITIES.has(f.severity) ||
+      typeof f.metricEvidence !== 'string' ||
+      !f.metricEvidence.trim() ||
+      typeof f.revisionGuide !== 'string' ||
+      !f.revisionGuide.trim()
+    ) {
+      return {
+        ok: false,
+        reason: 'findings 내부 필수 속성이 누락되었거나 형식이 다릅니다.'
+      };
+    }
+  }
+
+  const analysis = obj.analysis as Record<string, unknown> | undefined;
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) {
+    return { ok: false, reason: 'analysis 필드가 누락되었습니다.' };
+  }
+  const summary = analysis.summary as Record<string, unknown> | undefined;
+  const lengthSkew = analysis.lengthSkew as Record<string, unknown> | undefined;
+  const repetition = analysis.repetition as Record<string, unknown> | undefined;
+  const monotony = analysis.monotony as Record<string, unknown> | undefined;
+
+  if (
+    !summary ||
+    typeof summary.overallTiltScore !== 'number' ||
+    !lengthSkew ||
+    !Array.isArray(lengthSkew.sections) ||
+    !repetition ||
+    !Array.isArray(repetition.keywords) ||
+    !monotony ||
+    !Array.isArray(monotony.endingRuns)
+  ) {
+    return { ok: false, reason: 'analysis 하위 지표 구조가 올바르지 않습니다.' };
+  }
+
+  const normalized: DiagnosisReport = {
+    ...(obj as unknown as DiagnosisReport),
+    sourceDocumentId:
+      typeof obj.sourceDocumentId === 'string' && obj.sourceDocumentId.trim()
+        ? obj.sourceDocumentId
+        : 'imported-json',
+    createdAt:
+      typeof obj.createdAt === 'string' && obj.createdAt.trim()
+        ? obj.createdAt
+        : new Date().toISOString(),
+    preserveConstraint: {
+      rewriteEntireDocument: false,
+      note:
+        typeof (obj.preserveConstraint as { note?: unknown } | undefined)
+          ?.note === 'string'
+          ? String((obj.preserveConstraint as { note: string }).note)
+          : '원문 전체 대필 금지 준수'
+    }
+  };
+
+  return { ok: true, report: normalized };
+}
