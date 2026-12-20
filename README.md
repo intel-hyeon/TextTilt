@@ -106,22 +106,31 @@ npm run demo:mcp
 ```
 실행 후 웹 앱의 **저장된 MCP · Agent Skill 진단 리포트** 카드에서 **`MCP 리포트 새로고침`**을 누르면 방금 저장된 진단 리포트를 바로 확인할 수 있습니다.
 
-### 5-2. MCP 서버 Stdio 직접 실행 및 에이전트 설정 예시
+### 5-2. MCP 서버 Stdio 직접 실행 및 Antigravity 연동 설정
 ```bash
 npm run dev:mcp
 ```
-Antigravity 등 MCP 지원 에이전트의 `mcpServers` 설정 예시:
+Antigravity의 전역 MCP 설정 파일(`~/.gemini/config/mcp_config.json`, Windows 예: `C:\Users\<사용자명>\.gemini\config\mcp_config.json`)에 아래 설정을 추가합니다.
+
+> **주의:** Windows 환경에서 `npm run`으로 Stdio MCP를 실행하면 `> texttilt@0.1.0 dev:mcp` 배너가 `stdout`에 섞여 JSON-RPC가 깨질 수 있으므로, 아래와 같이 `node`로 `tsx/dist/cli.mjs`를 직접 실행하는 방식을 권장합니다.
+
 ```json
 {
   "mcpServers": {
     "texttilt": {
-      "command": "npm",
-      "args": ["--prefix", "C:/Users/hjs05/OneDrive/Desktop/TextTilt", "run", "dev:mcp"]
+      "command": "node",
+      "args": [
+        "C:/Users/hjs05/OneDrive/Desktop/TextTilt/node_modules/tsx/dist/cli.mjs",
+        "C:/Users/hjs05/OneDrive/Desktop/TextTilt/packages/mcp/src/index.ts"
+      ]
     }
   }
 }
 ```
-연결 후 에이전트에게 `.agent/skills/texttilt-diagnose/SKILL.md` 지침에 따라 `"proposal-draft.md를 TextTilt로 분석하고 진단 리포트를 저장해 줘"`와 같이 요청하면, 결정론적 분석과 비대필 구조 진단 리포트 저장이 자동으로 연동됩니다.
+*(다른 PC에서 실행할 때는 위 경로를 해당 PC의 `TextTilt` 클론 절대 경로로 변경하세요.)*
+
+- **연결 확인 (Antigravity App):** 왼쪽 사이드바 **`Plugins` > `Installed` 탭 > `MCP Servers`**에서 `texttilt` 서버와 6개 도구를 확인합니다. *(목록에 보이지 않으면 새로고침 또는 앱 재시작, `Settings > General > Interface Layout`이 `Software Engineering`인지 확인)*
+- **연결 후 사용 예시:** 에이전트에게 `.agent/skills/texttilt-diagnose/SKILL.md` 지침에 따라 `"TextTilt MCP로 proposal-draft.md를 분석하고 진단 리포트를 저장해 줘"`라고 요청하면, 결정론적 분석과 비대필 구조 진단 리포트 저장이 자동으로 연동되며 웹 앱의 **`MCP 리포트 새로고침`**으로 즉시 열람할 수 있습니다.
 
 ---
 

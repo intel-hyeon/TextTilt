@@ -42,3 +42,7 @@
 ### 사례 6. PowerShell 인라인 `tsx -e` 따옴표 이스케이프 오류
 - **상황:** 4단계 MCP 데모 리포트 시드 생성 시 PowerShell 명령줄에서 `npx tsx -e "..."`로 한글·특수문자 포함 코드를 직접 실행하려다 문자열 파싱 오류가 발생했습니다.
 - **해결:** 일회성 인라인 실행 대신 재사용 가능한 스크립트 파일(`packages/mcp/src/demo.ts`)과 `npm run demo:mcp` 명령으로 정식화해, 채점자도 Windows/macOS 어디서나 동일한 한 줄 명령으로 MCP 연동을 재현할 수 있게 개선했습니다.
+
+### 사례 7. MCP Stdio 설정에서 `npm run`의 `stdout` 배너 출력 충돌 및 UI 경로 보정
+- **상황:** 초기 `README.md`의 MCP 설정 예시를 `command: "npm", args: ["run", "dev:mcp"]`로 안내했으나, Windows 환경에서 `npm run`은 실행 헤더(`> texttilt@0.1.0 dev:mcp`)를 `stdout`으로 출력해 Stdio JSON-RPC 프로토콜을 오염시킬 위험이 있었습니다. 또한 Antigravity 앱 UI의 MCP 확인 경로가 구버전 IDE 기준(`... > MCP Servers`)으로 안내되었습니다.
+- **검증 및 해결:** 실제 Stdio 파이프에 JSON-RPC `initialize` 요청을 흘려 검증한 결과, `node`로 `node_modules/tsx/dist/cli.mjs`와 `packages/mcp/src/index.ts`를 직접 실행하면 `stdout`에 순수 JSON-RPC 응답만 출력됨을 확인했습니다. 이에 `README.md` 설정을 `node` + `tsx/dist/cli.mjs` 방식으로 전면 보정하고, Antigravity App 기준 정확한 확인 경로(`Plugins > Installed > MCP Servers`)를 명시했습니다.
