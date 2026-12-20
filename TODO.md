@@ -117,6 +117,7 @@
   - [x] `6-42` `[추가]` `README.md`를 최신 구현(1~6단계, MCP 7개 도구·MCP App 아키텍처 다이어그램, AI 활용·오류 보정 요약, 경량 JSON, `npm start` 단일 포트 실행)에 맞게 전면 최신화한다. `(사용자 요청)`
   - [x] `6-43` `[추가]` `SKILLS.md`와 `.agent/skills/texttilt-diagnose/SKILL.md`의 구버전 UI 명칭 및 출력 스키마(`PortableDiagnosisReport` 경량 포맷)를 통일 수정한다. `(사용자 요청)`
   - [x] `6-44` `[추가]` 단일 포트 프로덕션 실행(`npm run build` → `npm start`)으로 정적 웹 앱·`/api/health`·`/api/analyze` 통합 서빙을 실검증한다. `(사용자 요청)`
+  - [x] `6-45` `[추가]` 최종 발표 자료(12슬라이드 PowerPoint `.pptx`, 실제 실행 화면 스크린샷 5종 임베드) 및 5분 발표 대본(`docs/presentation/presentation-script.md`, TextTilt MCP 자가 진단 `7.6점 균형` 통과)을 제작한다. `(사용자 요청)`
 - **확인 방법:** `6-1`~`6-15` 항목이 실제 브라우저(데스크톱·모바일)와 테스트에서 모두 확인되고, 마감(2026-12-20 23:59) 이전에 GitHub 원격 저장소에 반영된다.
 
 ---
@@ -168,3 +169,4 @@
 | 2026-12-20 | `6-38` | `[추가/완료]` | MCP `read_diagnosis_report` 경량 JSON 반환 통일 및 MCP App 본문 수정 시 실시간 자동 재계산(불러온 리포트 유지) 적용 |
 | 2026-12-20 | `6-39`~`6-41` | `[추가/완료]` | `이름 없는 리포트 (N)` 순번 기능 삭제, 종합 진단 요약 메모 입력칸 삭제, `(테스트용) 내장 샘플 문서` 표기 적용 |
 | 2026-12-20 | `6-42`~`6-44` | `[추가/완료]` | `README.md`·`SKILLS.md`·`SKILL.md` 최신화 통일, 루트 `npm start` 추가 및 단일 포트 프로덕션 통합 서빙 실검증 완료 |
+| 2026-12-20 | `6-45` | `[추가/완료]` | 최종 발표 자료(`docs/presentation/TextTilt-Final-Presentation.pptx`, 12슬라이드 · 실제 실행 화면 5장 임베드) 및 5분 발표 대본(`presentation-script.md`, TextTilt MCP 자가 진단 `15.0점→7.6점 균형` 보정) 제작 완료 |

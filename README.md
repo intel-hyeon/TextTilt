@@ -195,3 +195,11 @@ npm run build  # 4개 패키지 TypeScript 타입체크 + MCP App 번들 + Vite 
 - AI에게 모든 분석을 맡기기보다 **수치 계산은 결정론적 코드**, **구조 해석·수정 방향 제안은 표준 Agent Skill + MCP**로 역할을 분리함으로써, 결과의 일관성과 AI 활용의 타당성을 동시에 확보할 수 있었습니다.
 - 또한 결정론적 엔진의 특성을 살려 리포트 JSON에서 중복 지표(`analysis`)를 제거하고 원문·진단 내용만 경량 압축 저장하는 구조로 발전시키면서, 파일 크기 절감과 본문 수정 시 실시간 재계산 정확도를 동시에 얻었습니다.
 - 1단계 화면 과밀 문제, `vite` 6/7 중복 충돌, 모바일 툴팁 `!important` 덮어쓰기, `npm run` MCP stdout 오염 예방 등 실제 개발 과정에서 마주친 문제를 테스트와 브라우저 검증으로 빠르게 교정하며 `PRD.md`와 `TODO.md`에 투명하게 기록한 경험이 프로젝트 완성도를 높이는 데 크게 기여했습니다.
+
+---
+
+## 10. 발표 자료
+
+- **발표 슬라이드 (12장 · 실제 실행 화면 스크린샷 5종 · 발표자 노트 포함):** [docs/presentation/TextTilt-Final-Presentation.pptx](./docs/presentation/TextTilt-Final-Presentation.pptx)
+- **5분 발표 대본 (TextTilt MCP `speech` 프리셋 자가 진단 통과본):** [docs/presentation/presentation-script.md](./docs/presentation/presentation-script.md)
+- **실행 화면 캡처 원본:** [docs/presentation/assets/](./docs/presentation/assets/)
