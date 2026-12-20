@@ -6,6 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SAMPLE_DOCUMENTS, analyzeText } from '@texttilt/core';
 import { createTextTiltMcpServer, TEXTTILT_APP_URI } from '../server.js';
+import { registerTextTiltMcp } from '../setupMcp.js';
 
 function parseToolText(result: unknown): Record<string, unknown> {
   const content = (result as { content: { type: string; text?: string }[] })
@@ -80,6 +81,11 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
     const htmlBlock = readRes.contents[0] as { mimeType?: string; text?: string };
     expect(htmlBlock.mimeType).toBe('text/html;profile=mcp-app');
     expect(htmlBlock.text).toContain('TextTilt MCP 분석기');
+    expect(htmlBlock.text).toContain(
+      '텍스트를 붙여넣으면 해당 텍스트의 정보 기울기를 계산합니다'
+    );
+    expect(htmlBlock.text).not.toContain('mcp-sample-chips');
+    expect(htmlBlock.text).not.toContain('비워두면 자동 순번');
 
     const openRes = await client.callTool({
       name: 'open_texttilt_app',
@@ -182,5 +188,34 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
         .rewriteEntireDocument
     ).toBe(false);
     expect((reportDetail.findings as unknown[]).length).toBe(2);
+  });
+
+  it('registers texttilt into mcp_config.json while preserving existing servers', async () => {
+    const cfgPath = path.join(tempDataDir, 'mcp_config.json');
+    await fs.writeFile(
+      cfgPath,
+      JSON.stringify({
+        mcpServers: {
+          other: { command: 'node', args: ['other.js'] }
+        }
+      }),
+      'utf8'
+    );
+
+    const { entry } = await registerTextTiltMcp({
+      repoRoot: 'C:\\demo\\TextTilt',
+      configPath: cfgPath
+    });
+    expect(entry.command).toBe('node');
+    expect(entry.args).toEqual([
+      'C:/demo/TextTilt/node_modules/tsx/dist/cli.mjs',
+      'C:/demo/TextTilt/packages/mcp/src/index.ts'
+    ]);
+
+    const saved = JSON.parse(await fs.readFile(cfgPath, 'utf8')) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(saved.mcpServers.other).toBeDefined();
+    expect(saved.mcpServers.texttilt).toBeDefined();
   });
 });

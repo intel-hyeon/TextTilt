@@ -150,7 +150,7 @@ async function runAnalyzeViaMcp() {
   if (!trimmed) {
     state.analysis = null;
     state.findings = [];
-    state.errorMsg = '분석할 텍스트를 붙여넣거나 샘플/로컬 문서를 선택하세요.';
+    state.errorMsg = '분석할 텍스트를 붙여넣으세요.';
     renderResults();
     renderAlerts();
     return;
@@ -191,36 +191,6 @@ async function runAnalyzeViaMcp() {
   } finally {
     state.analyzing = false;
     updateAnalyzeBtn();
-  }
-}
-
-async function loadLocalDocViaMcp(docId: string) {
-  state.errorMsg = '';
-  state.statusMsg = '';
-  try {
-    const res = await app.callServerTool({
-      name: 'read_local_document',
-      arguments: { documentId: docId }
-    });
-    const doc = parseToolJson<{ id: string; filename: string; content: string }>(
-      res
-    );
-    if (!doc?.content) throw new Error('로컬 문서를 읽지 못했습니다.');
-
-    state.text = doc.content;
-    state.selectedSampleId = null;
-    state.selectedLocalDocId = doc.id;
-    state.sourceDocId = doc.id;
-    if (doc.filename.includes('speech')) state.preset = 'speech';
-    else if (doc.filename.includes('report')) state.preset = 'report';
-    else state.preset = 'proposal';
-
-    syncInputsFromState();
-    renderChips();
-    await runAnalyzeViaMcp();
-  } catch (err) {
-    state.errorMsg = (err as Error).message || '문서 로드에 실패했습니다.';
-    renderAlerts();
   }
 }
 
@@ -560,32 +530,6 @@ function syncInputsFromState() {
   updateAnalyzeBtn();
 }
 
-function renderChips() {
-  const sampleHost = document.getElementById('mcp-sample-chips');
-  if (sampleHost) {
-    sampleHost.innerHTML = state.samples
-      .map(
-        (s) =>
-          `<button type="button" class="chip ${
-            state.selectedSampleId === s.id ? 'active' : ''
-          }" data-sample-id="${escapeHtml(s.id)}">${escapeHtml(s.categoryLabel)}</button>`
-      )
-      .join('');
-  }
-
-  const docHost = document.getElementById('mcp-local-chips');
-  if (docHost) {
-    docHost.innerHTML = state.documents
-      .map(
-        (d) =>
-          `<button type="button" class="chip ${
-            state.selectedLocalDocId === d.id ? 'active' : ''
-          }" data-doc-id="${escapeHtml(d.id)}">${escapeHtml(d.filename)}</button>`
-      )
-      .join('');
-  }
-}
-
 function renderAlerts() {
   const errEl = document.getElementById('mcp-error');
   const okEl = document.getElementById('mcp-status');
@@ -611,7 +555,6 @@ function renderResults() {
     container.innerHTML = `
       <div class="empty-box">
         <strong>텍스트를 붙여넣고 "기울기 분석 실행"을 눌러보세요</strong>
-        <span>LLM 추론 없이 TextTilt MCP 결정론적 엔진이 4대 기울기 지표와 본문 하이라이트를 즉시 계산합니다.</span>
       </div>
     `;
     return;
@@ -776,7 +719,7 @@ function renderResults() {
     <div class="panel save-panel">
       <h3>MCP 리포트 저장</h3>
       <div class="save-row">
-        <input id="mcp-report-title" type="text" value="${escapeHtml(state.reportTitle)}" placeholder="이름 없는 리포트 (비워두면 자동 순번)" />
+        <input id="mcp-report-title" type="text" value="${escapeHtml(state.reportTitle)}" placeholder="이름 없는 리포트" />
         <button id="mcp-save-btn" type="button" class="btn-primary">리포트 저장</button>
         ${
           state.canSendMessage
@@ -805,7 +748,6 @@ function renderResults() {
 
 function renderAll() {
   syncInputsFromState();
-  renderChips();
   renderAlerts();
   renderResults();
 }
@@ -820,7 +762,6 @@ function bindStaticListeners() {
     state.selectedLocalDocId = null;
     state.sourceDocId = 'mcp-app-input';
     syncInputsFromState();
-    renderChips();
   });
 
   document
@@ -858,33 +799,6 @@ function bindStaticListeners() {
   });
   slider?.addEventListener('change', () => {
     if (state.text.trim()) void runAnalyzeViaMcp();
-  });
-
-  document
-    .getElementById('mcp-sample-chips')
-    ?.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(
-        '[data-sample-id]'
-      );
-      if (!btn) return;
-      const sample = state.samples.find((s) => s.id === btn.dataset.sampleId);
-      if (!sample) return;
-      state.text = sample.content;
-      state.preset = sample.preset;
-      state.selectedSampleId = sample.id;
-      state.selectedLocalDocId = null;
-      state.sourceDocId = sample.id;
-      syncInputsFromState();
-      renderChips();
-      void runAnalyzeViaMcp();
-    });
-
-  document.getElementById('mcp-local-chips')?.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(
-      '[data-doc-id]'
-    );
-    if (!btn || !btn.dataset.docId) return;
-    void loadLocalDocViaMcp(btn.dataset.docId);
   });
 
   // Delegated hover & click tooltip for highlighter marks/sentences

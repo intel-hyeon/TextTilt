@@ -12,6 +12,7 @@
     "dev:web": "npm --workspace @texttilt/web run dev",
     "dev:mcp": "npm --workspace @texttilt/mcp run dev",
     "demo:mcp": "npm --workspace @texttilt/mcp run demo",
+    "setup:mcp": "npm --workspace @texttilt/mcp run setup",
     "build": "npm --workspace @texttilt/core run build && npm --workspace @texttilt/server run build && npm --workspace @texttilt/mcp run build && npm --workspace @texttilt/web run build",
     "test": "vitest run",
     "test:watch": "vitest"

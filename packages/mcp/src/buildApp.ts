@@ -179,22 +179,14 @@ async function buildMcpAppHtml() {
     <header class="head">
       <div>
         <h1>TextTilt MCP 분석기</h1>
-        <span>텍스트를 붙여넣으면 결정론적 엔진(analyze_document)이 즉시 기울기를 계산합니다</span>
+        <span>텍스트를 붙여넣으면 해당 텍스트의 정보 기울기를 계산합니다</span>
       </div>
     </header>
 
     <section class="panel">
       <div class="row">
-        <strong>빠른 불러오기</strong>
+        <strong>분석 대상 텍스트</strong>
         <button id="mcp-clear-btn" type="button" class="btn-ghost">초기화</button>
-      </div>
-      <div class="row">
-        <span class="muted">샘플</span>
-        <div id="mcp-sample-chips" class="chip-bar"></div>
-      </div>
-      <div class="row">
-        <span class="muted">로컬 파일</span>
-        <div id="mcp-local-chips" class="chip-bar"></div>
       </div>
 
       <textarea id="mcp-textarea" placeholder="여기에 분석할 텍스트를 붙여넣으세요. 문단은 빈 줄로 구분됩니다."></textarea>

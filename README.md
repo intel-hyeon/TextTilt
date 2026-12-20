@@ -97,22 +97,35 @@ npm --workspace @texttilt/server run start
 
 ---
 
-## 5. MCP 서버 & Agent Skill 실행 방법
+## 5. MCP 서버 · 대화형 MCP App · Agent Skill 실행 방법
 
-### 5-1. MCP 서버 연동 1초 데모 실행
-로컬 MCP 서버의 `list_local_documents` → `analyze_document` → `save_diagnosis_report` 파이프라인을 실제 MCP 프로토콜(`InMemoryTransport`)로 즉시 실행해 `data/reports/proposal-draft-skill-demo.json`을 생성합니다.
+`TextTilt`는 별도 웹 브라우저를 열지 않고도 **Antigravity 내부에서 MCP App(`TextTilt 분석기`)을 직접 열어 텍스트를 붙여넣고 분석·리포트 저장**을 수행할 수 있습니다. 아래 절차만으로 새 환경에서도 MCP App까지 바로 실행할 수 있습니다.
+
+### 5-1. 원클릭 MCP 자동 등록 및 MCP App 빌드 (권장)
 ```bash
-npm run demo:mcp
+npm install
+npm run setup:mcp
 ```
-실행 후 웹 앱의 **저장된 MCP · Agent Skill 진단 리포트** 카드에서 **`MCP 리포트 새로고침`**을 누르면 방금 저장된 진단 리포트를 바로 확인할 수 있습니다.
+위 명령 한 번으로 다음이 자동으로 완료됩니다.
+1. 대화형 MCP App UI 단일 번들(`packages/mcp/assets/analyzer.html`) 빌드
+2. 현재 PC의 `TextTilt` 절대 경로를 자동 감지해 Antigravity 전역 설정 파일(`~/.gemini/config/mcp_config.json`)에 `texttilt` MCP 서버 등록 *(기존 다른 MCP 서버 설정은 유지)*
 
-### 5-2. MCP 서버 Stdio 직접 실행 및 Antigravity 연동 설정
-```bash
-npm run dev:mcp
-```
-Antigravity의 전역 MCP 설정 파일(`~/.gemini/config/mcp_config.json`, Windows 예: `C:\Users\<사용자명>\.gemini\config\mcp_config.json`)에 아래 설정을 추가합니다.
+### 5-2. Antigravity에서 MCP 연결 확인 및 `TextTilt 분석기` 열기
+1. **연결 확인:** Antigravity App 왼쪽 사이드바 **`Plugins` > `Installed` 탭 > `MCP Servers`**로 이동해 새로고침(또는 Antigravity 앱 재시작)합니다.
+   - 목록에 `texttilt` 서버와 **7개 도구**(`open_texttilt_app`, `analyze_document`, `list_local_documents`, `read_local_document`, `save_diagnosis_report`, `list_diagnosis_reports`, `read_diagnosis_report`)가 표시되면 연결 완료입니다.
+   - *(만약 `Installed` 탭에 `MCP Servers` 섹션이 숨겨져 있다면 왼쪽 사이드바 `Settings > General > Interface Layout`을 **`Software Engineering`**으로 전환하세요.)*
+2. **MCP App 직접 열어 붙여넣기 분석하기:**
+   - Antigravity 사이드 팬 **`+` 메뉴** 또는 왼쪽 사이드바의 **`TextTilt 분석기`**를 클릭하거나,
+   - 채팅창에 **`"TextTilt MCP 열어줘"`**라고 입력합니다.
+   - 열린 `TextTilt MCP 분석기` 화면에 텍스트를 붙여넣고 **`기울기 분석 실행`**을 누르면 4대 기울기 지표, 구간별 편중 막대, 본문 하이라이트(4대 지표 툴팁), 기본 진단, MCP 리포트 저장까지 바로 실행됩니다.
+3. **Agent Skill(`texttilt-diagnose`) 연동 실행하기:**
+   - 채팅창에 **`"TextTilt MCP로 final-speech.md를 분석하고, texttilt-diagnose 스킬 기준으로 진단 리포트를 저장해 줘"`**라고 입력합니다.
+   - 저장된 리포트는 웹 앱(`http://localhost:5173`) 하단의 **`MCP 리포트 새로고침`**을 누르면 즉시 열람할 수 있습니다.
 
-> **주의:** Windows 환경에서 `npm run`으로 Stdio MCP를 실행하면 `> texttilt@0.1.0 dev:mcp` 배너가 `stdout`에 섞여 JSON-RPC가 깨질 수 있으므로, 아래와 같이 `node`로 `tsx/dist/cli.mjs`를 직접 실행하는 방식을 권장합니다.
+### 5-3. 수동 `mcp_config.json` 설정 예시 및 1초 프로토콜 데모
+자동 등록(`npm run setup:mcp`) 대신 수동으로 `~/.gemini/config/mcp_config.json`을 편집할 경우 아래 형식을 사용합니다.
+
+> **주의:** Windows에서 `npm run`으로 Stdio MCP를 실행하면 `> texttilt@0.1.0 dev:mcp` 배너가 `stdout`에 섞여 JSON-RPC가 깨질 수 있으므로, 반드시 `node`로 `tsx/dist/cli.mjs`를 직접 실행합니다.
 
 ```json
 {
@@ -120,18 +133,18 @@ Antigravity의 전역 MCP 설정 파일(`~/.gemini/config/mcp_config.json`, Wind
     "texttilt": {
       "command": "node",
       "args": [
-        "C:/Users/hjs05/OneDrive/Desktop/TextTilt/node_modules/tsx/dist/cli.mjs",
-        "C:/Users/hjs05/OneDrive/Desktop/TextTilt/packages/mcp/src/index.ts"
+        "<TextTilt_절대경로>/node_modules/tsx/dist/cli.mjs",
+        "<TextTilt_절대경로>/packages/mcp/src/index.ts"
       ]
     }
   }
 }
 ```
-*(다른 PC에서 실행할 때는 위 경로를 해당 PC의 `TextTilt` 클론 절대 경로로 변경하세요.)*
 
-- **연결 확인 (Antigravity App):** 왼쪽 사이드바 **`Plugins` > `Installed` 탭 > `MCP Servers`**에서 `texttilt` 서버와 7개 도구(`open_texttilt_app` MCP App 포함)를 확인합니다. *(목록에 보이지 않으면 새로고침 또는 앱 재시작, `Settings > General > Interface Layout`이 `Software Engineering`인지 확인)*
-- **MCP App 직접 열기 (텍스트 붙여넣기 분석):** Antigravity 사이드 팬 `+` 메뉴·왼쪽 사이드바의 **`TextTilt 분석기`**를 클릭하거나 채팅창에서 `"TextTilt MCP 열어줘"`라고 요청하면 대화형 MCP App(`ui://texttilt/analyzer.html`)이 열려 별도 웹 브라우저 없이 텍스트를 붙여넣고 즉시 분석·하이라이트·리포트 저장을 실행할 수 있습니다.
-- **Agent Skill 연동 예시:** 에이전트에게 `.agent/skills/texttilt-diagnose/SKILL.md` 지침에 따라 `"TextTilt MCP로 proposal-draft.md를 분석하고 진단 리포트를 저장해 줘"`라고 요청하면, 결정론적 분석과 비대필 구조 진단 리포트 저장이 자동으로 연동되며 웹 앱의 **`MCP 리포트 새로고침`**으로 즉시 열람할 수 있습니다.
+MCP 클라이언트 없이 터미널에서 1초 만에 MCP 도구 호출(`list_local_documents` → `analyze_document` → `save_diagnosis_report`)을 검증하려면 아래 명령을 실행합니다.
+```bash
+npm run demo:mcp
+```
 
 ---
 
@@ -143,12 +156,12 @@ npm test       # Vitest 단위 테스트 + HTTP API 통합 테스트 + MCP 통�
 npm run build  # 4개 패키지 TypeScript 타입체크 + Vite 프로덕션 번들 검증
 ```
 
-### 테스트 결과 요약 (총 3개 테스트 스위트 · 18개 테스트 통과)
+### 테스트 결과 요약 (총 3개 테스트 스위트 · 19개 테스트 통과)
 | 테스트 파일 | 범위 | 항목 수 | 주요 검증 내용 |
 | --- | --- | --- | --- |
 | `packages/core/src/__tests__/analyzer.test.ts` | 단위 테스트 | 10건 | 한/영 혼합·버전/숫자 보호 분리, 빈 입력·단일 구간 경계값, 동일 입력 5회 100% 재현성, 샘플 3종 편중·반복·단조로움 탐지, 프리셋/민감도 임계치, 규칙 기반 진단 생성 |
 | `packages/server/src/__tests__/server.integration.test.ts` | API 통합 테스트 | 6건 | `/api/health`, `/api/analyze` 결정론적 일치, `/api/documents` 읽기 및 경로 이탈(`../`) 400 차단, `/api/reports` 유형별(`agent_skill`/`deterministic_snapshot`) 저장·이름 수정(`PATCH`)·개별 삭제·전체 삭제 |
-| `packages/mcp/src/__tests__/mcp.integration.test.ts` | MCP 통합 테스트 | 2건 | 6개 MCP 도구 등록 검증, `list_local_documents` → `read_local_document` → `analyze_document` → `save_diagnosis_report` → `list/read_diagnosis_reports` E2E 흐름 및 `@texttilt/core` 결과 100% 일치 |
+| `packages/mcp/src/__tests__/mcp.integration.test.ts` | MCP 통합 테스트 | 3건 | 7개 MCP 도구 및 `ui://texttilt/analyzer.html` MCP App 리소스 검증, E2E 분석·리포트 저장 흐름, `npm run setup:mcp` 자동 등록 안전 병합 검증 |
 
 ---
 
