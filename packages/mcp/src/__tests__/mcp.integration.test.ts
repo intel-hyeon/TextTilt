@@ -185,6 +185,7 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
       })
     );
     expect(reportDetail.sourceType).toBe('agent_skill');
+    expect('analysis' in reportDetail).toBe(false);
     expect(
       (reportDetail.preserveConstraint as { rewriteEntireDocument: boolean })
         .rewriteEntireDocument

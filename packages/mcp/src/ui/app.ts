@@ -198,20 +198,24 @@ function applyBootstrap(data: AppBootstrapPayload | null) {
   renderAll();
 }
 
-async function runAnalyzeViaMcp() {
+let analyzeSeq = 0;
+let liveAnalyzeTimer: number | null = null;
+
+async function runAnalyzeViaMcp(silentEmpty = false) {
   const trimmed = state.text.trim();
   if (!trimmed) {
     state.analysis = null;
     state.findings = [];
-    state.errorMsg = '분석할 텍스트를 붙여넣으세요.';
+    state.errorMsg = silentEmpty ? '' : '분석할 텍스트를 붙여넣으세요.';
     renderResults();
+    syncReportActionButtons();
     renderAlerts();
     return;
   }
 
+  const reqSeq = ++analyzeSeq;
   state.analyzing = true;
   state.errorMsg = '';
-  state.statusMsg = '';
   renderAlerts();
   updateAnalyzeBtn();
 
@@ -225,6 +229,7 @@ async function runAnalyzeViaMcp() {
       }
     });
 
+    if (reqSeq !== analyzeSeq) return;
     if (res.isError) {
       throw new Error('MCP analyze_document 호출이 오류를 반환했습니다.');
     }
@@ -237,14 +242,40 @@ async function runAnalyzeViaMcp() {
     state.analysis = parsed.analysis;
     state.findings = parsed.deterministicFindings ?? [];
     renderResults();
+    syncReportActionButtons();
   } catch (err) {
+    if (reqSeq !== analyzeSeq) return;
     state.errorMsg =
       (err as Error).message || 'MCP 서버 분석 호출에 실패했습니다.';
     renderAlerts();
   } finally {
-    state.analyzing = false;
-    updateAnalyzeBtn();
+    if (reqSeq === analyzeSeq) {
+      state.analyzing = false;
+      updateAnalyzeBtn();
+    }
   }
+}
+
+function scheduleLiveAnalyze() {
+  if (liveAnalyzeTimer !== null) {
+    window.clearTimeout(liveAnalyzeTimer);
+  }
+  liveAnalyzeTimer = window.setTimeout(() => {
+    liveAnalyzeTimer = null;
+    void runAnalyzeViaMcp(true);
+  }, 220);
+}
+
+function syncReportActionButtons() {
+  const disabled = !state.analysis || !state.text.trim();
+  const createBtn = document.getElementById(
+    'mcp-create-report-btn'
+  ) as HTMLButtonElement | null;
+  if (createBtn) createBtn.disabled = disabled;
+  const askBtn = document.getElementById(
+    'mcp-ask-skill-btn'
+  ) as HTMLButtonElement | null;
+  if (askBtn) askBtn.disabled = disabled;
 }
 
 function createLocalReport() {
@@ -805,7 +836,7 @@ function renderResults() {
         <strong>텍스트를 붙여넣고 "기울기 분석 실행"을 눌러보세요</strong>
       </div>
     `;
-    renderReportPanel();
+    syncReportActionButtons();
     return;
   }
 
@@ -966,7 +997,7 @@ function renderResults() {
     </div>
   `;
 
-  renderReportPanel();
+  syncReportActionButtons();
 }
 
 function renderAll() {
@@ -974,6 +1005,7 @@ function renderAll() {
   renderAlerts();
   renderImportErrorPopup();
   renderResults();
+  renderReportPanel();
 }
 
 function bindStaticListeners() {
@@ -984,6 +1016,7 @@ function bindStaticListeners() {
     state.text = textarea.value;
     state.sourceDocId = 'mcp-app-input';
     syncInputsFromState();
+    scheduleLiveAnalyze();
   });
 
   const fileInput = document.getElementById(

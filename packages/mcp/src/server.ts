@@ -7,6 +7,7 @@ import {
   SAMPLE_DOCUMENTS,
   analyzeText,
   buildDeterministicFindings,
+  toPortableReport,
   type DiagnosisReport,
   type PresetId
 } from '@texttilt/core';
@@ -170,7 +171,7 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
 
       const summaryLine = analysis
         ? `TextTilt 분석기를 열었습니다 (${resolvedDocId}, 전체 기울기 ${analysis.summary.overallTiltScore.toFixed(1)}점 ${analysis.summary.grade}).`
-        : 'TextTilt 분석기 화면을 열었습니다. 텍스트를 붙여넣거나 샘플/로컬 문서를 선택해 바로 기울기 분석을 실행할 수 있습니다.';
+        : 'TextTilt 분석기 화면을 열었습니다. 텍스트를 붙여넣거나 리포트 JSON을 불러와 바로 기울기 분석을 실행할 수 있습니다.';
 
       return {
         content: [
@@ -496,14 +497,15 @@ export function createTextTiltMcpServer(customDataDir?: string): McpServer {
           ]
         };
       }
+      const portable = toPortableReport(report);
       return {
         content: [
           {
             type: 'text',
-            text: JSON.stringify(report, null, 2)
+            text: JSON.stringify(portable, null, 2)
           }
         ],
-        structuredContent: report as unknown as Record<string, unknown>
+        structuredContent: portable as unknown as Record<string, unknown>
       };
     }
   );
