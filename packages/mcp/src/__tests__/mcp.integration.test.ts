@@ -6,7 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SAMPLE_DOCUMENTS, analyzeText } from '@texttilt/core';
 import { createTextTiltMcpServer, TEXTTILT_APP_URI } from '../server.js';
-import { registerTextTiltMcp } from '../setupMcp.js';
+import { addTextTiltMcpEntry } from '../setupMcp.js';
 
 function parseToolText(result: unknown): Record<string, unknown> {
   const content = (result as { content: { type: string; text?: string }[] })
@@ -190,7 +190,7 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
     expect((reportDetail.findings as unknown[]).length).toBe(2);
   });
 
-  it('registers texttilt into mcp_config.json while preserving existing servers', async () => {
+  it('appends texttilt into mcp_config.json without modifying existing servers or overwriting existing texttilt', async () => {
     const cfgPath = path.join(tempDataDir, 'mcp_config.json');
     await fs.writeFile(
       cfgPath,
@@ -202,20 +202,36 @@ describe('@texttilt/mcp server end-to-end integration (4-2, 4-5)', () => {
       'utf8'
     );
 
-    const { entry } = await registerTextTiltMcp({
+    const first = await addTextTiltMcpEntry({
       repoRoot: 'C:\\demo\\TextTilt',
       configPath: cfgPath
     });
-    expect(entry.command).toBe('node');
-    expect(entry.args).toEqual([
+    expect(first.added).toBe(true);
+    expect(first.skippedExisting).toBe(false);
+    expect(first.entry.command).toBe('node');
+    expect(first.entry.args).toEqual([
+      'C:/demo/TextTilt/node_modules/tsx/dist/cli.mjs',
+      'C:/demo/TextTilt/packages/mcp/src/index.ts'
+    ]);
+
+    // 이미 texttilt 항목이 있으면 수정하지 않고 그대로 유지해야 함
+    const second = await addTextTiltMcpEntry({
+      repoRoot: 'C:\\another\\TextTilt',
+      configPath: cfgPath
+    });
+    expect(second.added).toBe(false);
+    expect(second.skippedExisting).toBe(true);
+    expect(second.entry.args).toEqual([
       'C:/demo/TextTilt/node_modules/tsx/dist/cli.mjs',
       'C:/demo/TextTilt/packages/mcp/src/index.ts'
     ]);
 
     const saved = JSON.parse(await fs.readFile(cfgPath, 'utf8')) as {
-      mcpServers: Record<string, unknown>;
+      mcpServers: Record<string, { args?: string[] }>;
     };
     expect(saved.mcpServers.other).toBeDefined();
-    expect(saved.mcpServers.texttilt).toBeDefined();
+    expect(saved.mcpServers.texttilt.args?.[0]).toBe(
+      'C:/demo/TextTilt/node_modules/tsx/dist/cli.mjs'
+    );
   });
 });

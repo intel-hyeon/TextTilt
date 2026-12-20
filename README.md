@@ -101,14 +101,14 @@ npm --workspace @texttilt/server run start
 
 `TextTilt`는 별도 웹 브라우저를 열지 않고도 **Antigravity 내부에서 MCP App(`TextTilt 분석기`)을 직접 열어 텍스트를 붙여넣고 분석·리포트 저장**을 수행할 수 있습니다. 아래 절차만으로 새 환경에서도 MCP App까지 바로 실행할 수 있습니다.
 
-### 5-1. 원클릭 MCP 자동 등록 및 MCP App 빌드 (권장)
+### 5-1. 원클릭 MCP 항목 추가 및 MCP App 빌드 (권장)
 ```bash
 npm install
-npm run setup:mcp
+npm run texttilt:mcp-add
 ```
-위 명령 한 번으로 다음이 자동으로 완료됩니다.
+위 명령(`texttilt:` 네임스페이스 적용으로 다른 프로젝트 스크립트와 중복 방지) 한 번으로 다음이 안전하게 실행됩니다.
 1. 대화형 MCP App UI 단일 번들(`packages/mcp/assets/analyzer.html`) 빌드
-2. 현재 PC의 `TextTilt` 절대 경로를 자동 감지해 Antigravity 전역 설정 파일(`~/.gemini/config/mcp_config.json`)에 `texttilt` MCP 서버 등록 *(기존 다른 MCP 서버 설정은 유지)*
+2. 현재 PC의 `TextTilt` 절대 경로를 자동 감지해 Antigravity 전역 설정 파일(`~/.gemini/config/mcp_config.json`)에 **`texttilt` 항목만 비파괴적으로 추가** *(기존에 등록된 다른 MCP 서버 설정은 절대 건드리지 않으며, 이미 `texttilt` 항목이 존재하는 경우에도 덮어쓰지 않고 그대로 유지합니다. 강제 갱신이 필요할 때만 `npm run texttilt:mcp-add -- --force` 사용)*
 
 ### 5-2. Antigravity에서 MCP 연결 확인 및 `TextTilt 분석기` 열기
 1. **연결 확인:** Antigravity App 왼쪽 사이드바 **`Plugins` > `Installed` 탭 > `MCP Servers`**로 이동해 새로고침(또는 Antigravity 앱 재시작)합니다.
@@ -122,8 +122,8 @@ npm run setup:mcp
    - 채팅창에 **`"TextTilt MCP로 final-speech.md를 분석하고, texttilt-diagnose 스킬 기준으로 진단 리포트를 저장해 줘"`**라고 입력합니다.
    - 저장된 리포트는 웹 앱(`http://localhost:5173`) 하단의 **`MCP 리포트 새로고침`**을 누르면 즉시 열람할 수 있습니다.
 
-### 5-3. 수동 `mcp_config.json` 설정 예시 및 1초 프로토콜 데모
-자동 등록(`npm run setup:mcp`) 대신 수동으로 `~/.gemini/config/mcp_config.json`을 편집할 경우 아래 형식을 사용합니다.
+### 5-3. 수동 `mcp_config.json` 추가 예시 및 1초 프로토콜 데모
+자동 추가(`npm run texttilt:mcp-add`) 대신 수동으로 `~/.gemini/config/mcp_config.json`의 `mcpServers` 객체 안에 아래 `texttilt` 항목만 추가해도 됩니다.
 
 > **주의:** Windows에서 `npm run`으로 Stdio MCP를 실행하면 `> texttilt@0.1.0 dev:mcp` 배너가 `stdout`에 섞여 JSON-RPC가 깨질 수 있으므로, 반드시 `node`로 `tsx/dist/cli.mjs`를 직접 실행합니다.
 
@@ -161,7 +161,7 @@ npm run build  # 4개 패키지 TypeScript 타입체크 + Vite 프로덕션 번�
 | --- | --- | --- | --- |
 | `packages/core/src/__tests__/analyzer.test.ts` | 단위 테스트 | 10건 | 한/영 혼합·버전/숫자 보호 분리, 빈 입력·단일 구간 경계값, 동일 입력 5회 100% 재현성, 샘플 3종 편중·반복·단조로움 탐지, 프리셋/민감도 임계치, 규칙 기반 진단 생성 |
 | `packages/server/src/__tests__/server.integration.test.ts` | API 통합 테스트 | 6건 | `/api/health`, `/api/analyze` 결정론적 일치, `/api/documents` 읽기 및 경로 이탈(`../`) 400 차단, `/api/reports` 유형별(`agent_skill`/`deterministic_snapshot`) 저장·이름 수정(`PATCH`)·개별 삭제·전체 삭제 |
-| `packages/mcp/src/__tests__/mcp.integration.test.ts` | MCP 통합 테스트 | 3건 | 7개 MCP 도구 및 `ui://texttilt/analyzer.html` MCP App 리소스 검증, E2E 분석·리포트 저장 흐름, `npm run setup:mcp` 자동 등록 안전 병합 검증 |
+| `packages/mcp/src/__tests__/mcp.integration.test.ts` | MCP 통합 테스트 | 3건 | 7개 MCP 도구 및 `ui://texttilt/analyzer.html` MCP App 리소스 검증, E2E 분석·리포트 저장 흐름, `npm run texttilt:mcp-add` 비파괴적 추가 검증 |
 
 ---
 

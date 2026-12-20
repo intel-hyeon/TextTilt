@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "demo": "tsx src/demo.ts",
-    "setup": "npm run build:ui && tsx src/setupMcp.ts",
+    "mcp-add": "npm run build:ui && tsx src/setupMcp.ts",
     "build:ui": "tsx src/buildApp.ts",
     "build": "npm run build:ui && tsc -p tsconfig.json"
   },
