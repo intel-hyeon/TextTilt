@@ -1,3 +1,4 @@
+import { analyzeText } from './analyzer.js';
 import { buildDeterministicFindings } from './diagnosis.js';
 import type { AnalysisResult, PresetId, SeverityLevel } from './types.js';
 
@@ -17,7 +18,12 @@ export interface SkillFinding {
   revisionGuide: string;
 }
 
-export interface DiagnosisReport {
+/**
+ * JSON 파일 추출·보관용 경량 리포트 스키마
+ * 결정론적 엔진으로 언제나 동일하게 재계산되는 analysis 지표를 제외하고
+ * 원문(sourceText), 분석 기준(preset/sensitivity), 리포트 내용만 압축 저장합니다.
+ */
+export interface PortableDiagnosisReport {
   reportId: string;
   title: string;
   sourceDocumentId: string;
@@ -26,12 +32,50 @@ export interface DiagnosisReport {
   preset: PresetId;
   sensitivity: number;
   sourceText: string;
-  analysis: AnalysisResult;
   overallDiagnosis: string;
   findings: SkillFinding[];
   preserveConstraint: {
     rewriteEntireDocument: false;
     note: string;
+  };
+}
+
+export interface DiagnosisReport extends PortableDiagnosisReport {
+  analysis: AnalysisResult;
+}
+
+export function toPortableReport(
+  report: PortableDiagnosisReport | DiagnosisReport
+): PortableDiagnosisReport {
+  return {
+    reportId: report.reportId,
+    title: report.title,
+    sourceDocumentId: report.sourceDocumentId,
+    sourceType: report.sourceType,
+    createdAt: report.createdAt,
+    preset: report.preset,
+    sensitivity: report.sensitivity,
+    sourceText: report.sourceText,
+    overallDiagnosis: report.overallDiagnosis,
+    findings: report.findings,
+    preserveConstraint: {
+      rewriteEntireDocument: false,
+      note: report.preserveConstraint?.note || '원문 전체 대필 금지 준수'
+    }
+  };
+}
+
+export function hydrateDiagnosisReport(
+  portable: PortableDiagnosisReport
+): DiagnosisReport {
+  const clean = toPortableReport(portable);
+  const analysis = analyzeText(clean.sourceText, {
+    preset: clean.preset,
+    sensitivity: clean.sensitivity
+  });
+  return {
+    ...clean,
+    analysis
   };
 }
 
@@ -332,38 +376,23 @@ export function validateDiagnosisReportJson(
     }
   }
 
-  const analysis = obj.analysis as Record<string, unknown> | undefined;
-  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) {
-    return { ok: false, reason: 'analysis 필드가 누락되었습니다.' };
-  }
-  const summary = analysis.summary as Record<string, unknown> | undefined;
-  const lengthSkew = analysis.lengthSkew as Record<string, unknown> | undefined;
-  const repetition = analysis.repetition as Record<string, unknown> | undefined;
-  const monotony = analysis.monotony as Record<string, unknown> | undefined;
-
-  if (
-    !summary ||
-    typeof summary.overallTiltScore !== 'number' ||
-    !lengthSkew ||
-    !Array.isArray(lengthSkew.sections) ||
-    !repetition ||
-    !Array.isArray(repetition.keywords) ||
-    !monotony ||
-    !Array.isArray(monotony.endingRuns)
-  ) {
-    return { ok: false, reason: 'analysis 하위 지표 구조가 올바르지 않습니다.' };
-  }
-
-  const normalized: DiagnosisReport = {
-    ...(obj as unknown as DiagnosisReport),
+  const portable: PortableDiagnosisReport = {
+    reportId: obj.reportId.trim(),
+    title: obj.title.trim(),
     sourceDocumentId:
       typeof obj.sourceDocumentId === 'string' && obj.sourceDocumentId.trim()
-        ? obj.sourceDocumentId
+        ? obj.sourceDocumentId.trim()
         : 'imported-json',
+    sourceType: obj.sourceType as DiagnosisReport['sourceType'],
     createdAt:
       typeof obj.createdAt === 'string' && obj.createdAt.trim()
         ? obj.createdAt
         : new Date().toISOString(),
+    preset: obj.preset as PresetId,
+    sensitivity: obj.sensitivity,
+    sourceText: obj.sourceText,
+    overallDiagnosis: obj.overallDiagnosis.trim(),
+    findings: obj.findings as SkillFinding[],
     preserveConstraint: {
       rewriteEntireDocument: false,
       note:
@@ -374,5 +403,6 @@ export function validateDiagnosisReportJson(
     }
   };
 
-  return { ok: true, report: normalized };
+  // 결정론적 엔진으로 원문(sourceText)에서 분석 지표를 항상 동일하게 재계산하여 복원
+  return { ok: true, report: hydrateDiagnosisReport(portable) };
 }

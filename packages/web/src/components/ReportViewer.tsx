@@ -14,6 +14,7 @@ import {
 import {
   createAgentSkillReport,
   createDeterministicSnapshotReport,
+  toPortableReport,
   type AnalysisResult,
   type DiagnosisReport,
   type PresetId,
@@ -58,7 +59,8 @@ function sanitizeFilename(raw: string): string {
 }
 
 function downloadReportJson(report: DiagnosisReport) {
-  const json = `${JSON.stringify(report, null, 2)}\n`;
+  const portable = toPortableReport(report);
+  const json = `${JSON.stringify(portable, null, 2)}\n`;
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

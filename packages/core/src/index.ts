@@ -25,11 +25,14 @@ export {
 export {
   createAgentSkillReport,
   createDeterministicSnapshotReport,
+  hydrateDiagnosisReport,
+  toPortableReport,
   validateDiagnosisReportJson,
   type DiagnosisReport,
   type DiagnosisReportSummary,
   type LocalDocumentDetail,
   type LocalDocumentMeta,
+  type PortableDiagnosisReport,
   type ReportValidationResult,
   type SkillFinding,
   type SkillTargetType

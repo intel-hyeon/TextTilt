@@ -9,6 +9,7 @@ import {
   resolveThresholds,
   splitSections,
   splitSentences,
+  toPortableReport,
   validateDiagnosisReportJson
 } from '../index.js';
 
@@ -154,7 +155,7 @@ describe('@texttilt/core deterministic analysis engine (2-2 ~ 2-5, 2-7)', () => 
     ).toBe(true);
   });
 
-  it('validates valid DiagnosisReport JSON and rejects invalid report schemas', () => {
+  it('exports compact report JSON without redundant analysis and deterministically recomputes metrics on import', () => {
     const proposal = SAMPLE_DOCUMENTS[0];
     const analysis = analyzeText(proposal.content, {
       preset: 'proposal',
@@ -168,17 +169,35 @@ describe('@texttilt/core deterministic analysis engine (2-2 ~ 2-5, 2-7)', () => 
       analysis
     });
 
-    const okResult = validateDiagnosisReportJson(report);
+    const portable = toPortableReport(report);
+    expect('analysis' in portable).toBe(false);
+
+    // 경량 JSON(analysis 미포함)을 불러와도 결정론적 분석 결과가 100% 동일하게 재계산되어야 함
+    const okResult = validateDiagnosisReportJson(portable);
     expect(okResult.ok).toBe(true);
     if (okResult.ok) {
       expect(okResult.report.title).toBe('유효성 테스트 리포트');
+      expect(okResult.report.analysis).toEqual(analysis);
+    }
+
+    // 경량 JSON 내 본문(sourceText)을 수정해 불러오면 점수가 수정된 본문에 맞게 재계산되어야 함
+    const editedResult = validateDiagnosisReportJson({
+      ...portable,
+      sourceText: '짧은 균형 문단입니다.\n\n두 번째 균형 문단입니다.'
+    });
+    expect(editedResult.ok).toBe(true);
+    if (editedResult.ok) {
+      expect(editedResult.report.analysis.summary.overallTiltScore).not.toBe(
+        analysis.summary.overallTiltScore
+      );
+      expect(editedResult.report.overallDiagnosis).toBe(report.overallDiagnosis);
     }
 
     expect(validateDiagnosisReportJson(null).ok).toBe(false);
     expect(validateDiagnosisReportJson({ hello: 'world' }).ok).toBe(false);
     expect(
       validateDiagnosisReportJson({
-        ...report,
+        ...portable,
         findings: [{ invalid: true }]
       }).ok
     ).toBe(false);

@@ -4,9 +4,11 @@ import {
   applyHostStyleVariables
 } from '@modelcontextprotocol/ext-apps';
 import {
+  buildDeterministicFindings,
   createAgentSkillReport,
   createDeterministicSnapshotReport,
   normalizeKoreanToken,
+  toPortableReport,
   validateDiagnosisReportJson,
   type AnalysisResult,
   type DeterministicFinding,
@@ -139,7 +141,8 @@ function sanitizeFilename(raw: string): string {
 }
 
 function downloadReportJson(report: DiagnosisReport) {
-  const json = `${JSON.stringify(report, null, 2)}\n`;
+  const portable = toPortableReport(report);
+  const json = `${JSON.stringify(portable, null, 2)}\n`;
   const filename = `${sanitizeFilename(report.title)}.json`;
   try {
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
@@ -307,22 +310,7 @@ async function handleImportReportFile(file: File) {
     state.sensitivity = report.sensitivity;
     state.sourceDocId = report.sourceDocumentId;
     state.analysis = report.analysis;
-    state.findings = report.findings.map((f, idx) => ({
-      id: `imported-${idx}`,
-      metricCategory:
-        f.targetType === 'length_skew'
-          ? 'length_skew'
-          : f.targetType === 'sentence_monotony'
-            ? 'sentence_monotony'
-            : 'repetition_diversity',
-      metricLabel: f.metricLabel,
-      severity: f.severity,
-      title: f.metricLabel,
-      evidence: f.metricEvidence,
-      revisionGuide: f.revisionGuide,
-      sectionIndex: f.sectionIndex,
-      keywordTerm: f.keywordTerm
-    }));
+    state.findings = buildDeterministicFindings(report.analysis);
     state.statusMsg = `"${report.title}" 리포트를 불러왔습니다.`;
     renderAll();
   } catch {

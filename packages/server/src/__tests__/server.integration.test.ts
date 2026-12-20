@@ -138,6 +138,16 @@ describe('@texttilt/server HTTP API integration (4-1, 4-5)', () => {
     };
     expect(detail.title).toBe('통합 테스트 진단 리포트');
     expect(detail.findings).toHaveLength(1);
+
+    // 디스크 JSON에는 중복 analysis 없이 원문·리포트 내용만 경량 저장되어야 함
+    const rawFile = JSON.parse(
+      await fs.readFile(
+        path.join(tempDataDir, 'reports', 'integration-test-report.json'),
+        'utf8'
+      )
+    ) as Record<string, unknown>;
+    expect('analysis' in rawFile).toBe(false);
+    expect(typeof rawFile.sourceText).toBe('string');
   });
 
   it('deletes a single report and deletes all reports via DELETE /api/reports', async () => {

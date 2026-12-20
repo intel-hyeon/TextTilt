@@ -1,10 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type {
-  DiagnosisReport,
-  DiagnosisReportSummary,
-  LocalDocumentDetail,
-  LocalDocumentMeta
+import {
+  hydrateDiagnosisReport,
+  toPortableReport,
+  validateDiagnosisReportJson,
+  type DiagnosisReport,
+  type DiagnosisReportSummary,
+  type LocalDocumentDetail,
+  type LocalDocumentMeta,
+  type PortableDiagnosisReport
 } from './reports.js';
 
 const ALLOWED_DOC_EXTENSIONS = new Set(['.md', '.txt']);
@@ -172,8 +176,9 @@ export function createLocalStorage(dataDir: string) {
       const fullPath = path.join(reportsDir, entry.name);
       try {
         const raw = await fs.readFile(fullPath, 'utf8');
-        const report = JSON.parse(raw) as DiagnosisReport;
-        if (!report.reportId || !report.analysis?.summary) continue;
+        const validated = validateDiagnosisReportJson(JSON.parse(raw));
+        if (!validated.ok) continue;
+        const report = validated.report;
 
         summaries.push({
           reportId: report.reportId,
@@ -203,34 +208,32 @@ export function createLocalStorage(dataDir: string) {
 
     try {
       const raw = await fs.readFile(fullPath, 'utf8');
-      return JSON.parse(raw) as DiagnosisReport;
+      const validated = validateDiagnosisReportJson(JSON.parse(raw));
+      return validated.ok ? validated.report : null;
     } catch {
       return null;
     }
   }
 
-  async function saveReport(report: DiagnosisReport): Promise<DiagnosisReport> {
+  async function saveReport(
+    report: PortableDiagnosisReport | DiagnosisReport
+  ): Promise<DiagnosisReport> {
     await ensureDirs();
     const safeId = sanitizeReportId(report.reportId);
-    const normalizedReport: DiagnosisReport = {
+    const portable: PortableDiagnosisReport = toPortableReport({
       ...report,
       reportId: safeId,
-      createdAt: report.createdAt || new Date().toISOString(),
-      preserveConstraint: {
-        rewriteEntireDocument: false,
-        note:
-          report.preserveConstraint?.note ||
-          '원문을 자동 대필하지 않고 결정론적 기울기 지표 기반 수정 방향만 제시합니다.'
-      }
-    };
+      createdAt: report.createdAt || new Date().toISOString()
+    });
 
+    // 디스크에는 결정론적 재계산이 가능한 analysis를 제외한 경량 JSON만 저장
     const fullPath = path.join(reportsDir, `${safeId}.json`);
     await fs.writeFile(
       fullPath,
-      `${JSON.stringify(normalizedReport, null, 2)}\n`,
+      `${JSON.stringify(portable, null, 2)}\n`,
       'utf8'
     );
-    return normalizedReport;
+    return hydrateDiagnosisReport(portable);
   }
 
   async function renameReport(
