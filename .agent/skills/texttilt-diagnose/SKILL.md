@@ -30,7 +30,7 @@ description: Diagnoses structural text skew, keyword repetition/clustering, and 
 4. **구조 진단 및 표현 개선 가이드 작성:**
    - `overallDiagnosis`: 전체 기울기 점수(`overallTiltScore`), 등급(`grade`), 가장 시급한 구조 불균형 원인을 1~3문장으로 요약한다.
    - `findings[]`: 심각(`critical`) → 주의(`warning`) 순으로 정렬하고, 각 항목에 결정론적 수치 근거(`metricEvidence`)와 원문 의도를 보존하는 수정 가이드(`revisionGuide`)를 작성한다.
-5. **리포트 저장:** `save_diagnosis_report` MCP 도구를 호출해 `data/reports/<reportId>.json`에 저장한다. 저장 즉시 TextTilt 웹 앱의 **저장된 MCP · Agent Skill 진단 리포트** 뷰어에서 열람할 수 있다.
+5. **리포트 저장:** `save_diagnosis_report` MCP 도구를 호출해 `data/reports/<reportId>.json`에 경량 JSON(`PortableDiagnosisReport`: 중복 `analysis` 제외)으로 저장한다. 저장된 JSON 파일은 TextTilt 웹 앱 또는 MCP App 상단 **`분석 대상 텍스트 > 리포트 불러오기`**에서 열어 **`본문 진단`** 하이라이트 및 **`진단 리포트`** 화면과 함께 확인할 수 있다.
 
 ---
 

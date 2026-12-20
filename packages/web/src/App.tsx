@@ -493,9 +493,13 @@ export function App() {
                 {health && health.lanUrls.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     {health.lanUrls.map((lanUrl) => {
+                      const activePort =
+                        typeof window !== 'undefined' && window.location.port
+                          ? window.location.port
+                          : String(health.port);
                       const webLanUrl = lanUrl.replace(
                         `:${health.port}`,
-                        ':5173'
+                        `:${activePort}`
                       );
                       return (
                         <span key={lanUrl} className="lan-chip">

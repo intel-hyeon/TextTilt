@@ -14,6 +14,7 @@
     "demo:mcp": "npm --workspace @texttilt/mcp run demo",
     "texttilt:mcp-add": "npm --workspace @texttilt/mcp run mcp-add",
     "build": "npm --workspace @texttilt/core run build && npm --workspace @texttilt/server run build && npm --workspace @texttilt/mcp run build && npm --workspace @texttilt/web run build",
+    "start": "npm --workspace @texttilt/server run start",
     "test": "vitest run",
     "test:watch": "vitest"
   },
