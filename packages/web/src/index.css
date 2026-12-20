@@ -1778,6 +1778,12 @@ input {
   flex: 1;
 }
 
+.report-title-input::placeholder,
+.report-note-input::placeholder,
+.rename-input::placeholder {
+  color: var(--slate-400);
+}
+
 .report-title-input:focus,
 .report-note-input:focus,
 .rename-input:focus {

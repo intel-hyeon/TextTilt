@@ -36,28 +36,6 @@ interface ReportViewerProps {
 }
 
 const UNTITLED_BASE = '이름 없는 리포트';
-const UNTITLED_HISTORY_KEY = 'texttilt:untitled-titles:v1';
-
-function readUntitledHistory(): string[] {
-  try {
-    const raw = window.localStorage.getItem(UNTITLED_HISTORY_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((x): x is string => typeof x === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeUntitledHistory(titles: string[]) {
-  try {
-    window.localStorage.setItem(UNTITLED_HISTORY_KEY, JSON.stringify(titles));
-  } catch {
-    // ignore quota errors
-  }
-}
 
 function getNextUntitledName(usedTitles: string[], activeTitle?: string): string {
   const existing = new Set(usedTitles.map((t) => t.trim()));
@@ -103,9 +81,7 @@ export function ReportViewer({
   onLoadReportSource,
   onJumpToSkillFinding
 }: ReportViewerProps) {
-  const [usedUntitled, setUsedUntitled] = useState<string[]>(() =>
-    typeof window !== 'undefined' ? readUntitledHistory() : []
-  );
+  const [usedUntitled, setUsedUntitled] = useState<string[]>([]);
 
   const defaultReportName = getNextUntitledName(
     usedUntitled,
@@ -113,8 +89,7 @@ export function ReportViewer({
   );
 
   const [draftType, setDraftType] = useState<ReportSourceType>('agent_skill');
-  const [draftTitle, setDraftTitle] = useState<string>(defaultReportName);
-  const [isCustomDraftTitle, setIsCustomDraftTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState<string>('');
   const [draftDiagnosisNote, setDraftDiagnosisNote] = useState('');
 
   const [isRenaming, setIsRenaming] = useState(false);
@@ -124,17 +99,14 @@ export function ReportViewer({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isCustomDraftTitle) {
-      setDraftTitle(defaultReportName);
-    }
-  }, [defaultReportName, isCustomDraftTitle]);
-
-  useEffect(() => {
     setIsRenaming(false);
     if (activeReport) {
       setRenameValue(activeReport.title);
+    } else {
+      setStatusNotice(null);
+      setErrorMsg(null);
     }
-  }, [activeReport?.reportId]);
+  }, [activeReport?.reportId, activeReport === null]);
 
   const handleCreateReport = () => {
     if (!currentText.trim() || !currentAnalysis) return;
@@ -165,9 +137,7 @@ export function ReportViewer({
       resolvedTitle === UNTITLED_BASE ||
       /^이름 없는 리포트 \(\d+\)$/.test(resolvedTitle)
     ) {
-      const nextHistory = Array.from(new Set([...usedUntitled, resolvedTitle]));
-      setUsedUntitled(nextHistory);
-      writeUntitledHistory(nextHistory);
+      setUsedUntitled((prev) => Array.from(new Set([...prev, resolvedTitle])));
     }
 
     const typeLabel =
@@ -176,10 +146,10 @@ export function ReportViewer({
         : '결정론적 스냅샷';
     setErrorMsg(null);
     setStatusNotice(
-      `[${typeLabel}] "${report.title}" 리포트가 이 기기에 저장되었습니다.`
+      `[${typeLabel}] "${report.title}" 리포트가 작성되었습니다. 파일로 보관하려면 JSON 다운로드를 눌러 저장하세요.`
     );
+    setDraftTitle('');
     setDraftDiagnosisNote('');
-    setIsCustomDraftTitle(false);
   };
 
   const handleStartRename = () => {
@@ -213,12 +183,12 @@ export function ReportViewer({
     onChangeActiveReport(null);
     setIsRenaming(false);
     setErrorMsg(null);
-    setStatusNotice(`리포트 "${deletedTitle}"이(가) 이 기기에서 삭제되었습니다.`);
+    setStatusNotice(`리포트 "${deletedTitle}" 화면을 닫았습니다.`);
   };
 
   return (
     <div className="report-viewer">
-      {/* 리포트 작성 폼: 유형 선택 + 이름 설정 (기기 로컬 저장) */}
+      {/* 리포트 작성 폼: 작성 후 JSON 다운로드 시 기기에 저장 */}
       <div className="report-composer">
         <div className="report-composer-row">
           <div
@@ -254,10 +224,7 @@ export function ReportViewer({
             type="text"
             className="report-title-input"
             value={draftTitle}
-            onChange={(e) => {
-              setDraftTitle(e.target.value);
-              setIsCustomDraftTitle(true);
-            }}
+            onChange={(e) => setDraftTitle(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -373,7 +340,12 @@ export function ReportViewer({
               <button
                 type="button"
                 className="btn-primary-navy btn-compact"
-                onClick={() => downloadReportJson(activeReport)}
+                onClick={() => {
+                  downloadReportJson(activeReport);
+                  setStatusNotice(
+                    `"${activeReport.title}" 리포트를 JSON 파일로 저장했습니다.`
+                  );
+                }}
               >
                 <Download size={14} />
                 JSON 다운로드

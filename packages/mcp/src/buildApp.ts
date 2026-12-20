@@ -157,6 +157,11 @@ async function buildMcpAppHtml() {
       flex: 1; min-width: 180px; padding: 8px 10px; border-radius: 9px;
       border: 1.5px solid var(--border); background: var(--bg); color: var(--text); font: inherit;
     }
+    .save-row input[type="text"]::placeholder,
+    .memo-input::placeholder,
+    .rename-row input[type="text"]::placeholder {
+      color: #94a3b8;
+    }
     .memo-input { width: 100%; font-size: 12.5px; }
     .row-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
     .type-toggle {

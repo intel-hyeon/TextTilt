@@ -67,19 +67,6 @@ function sensitivityLabel(value: number): string {
   return `표준 (${value})`;
 }
 
-const LOCAL_REPORT_STORAGE_KEY = 'texttilt:active-report:v1';
-
-function readStoredActiveReport(): DiagnosisReport | null {
-  try {
-    const raw = window.localStorage.getItem(LOCAL_REPORT_STORAGE_KEY);
-    if (!raw) return null;
-    const validated = validateDiagnosisReportJson(JSON.parse(raw));
-    return validated.ok ? validated.report : null;
-  } catch {
-    return null;
-  }
-}
-
 export function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>('input');
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
@@ -87,9 +74,7 @@ export function App() {
   const [preset, setPreset] = useState<PresetId>('proposal');
   const [sensitivity, setSensitivity] = useState<number>(50);
 
-  const [activeReport, setActiveReport] = useState<DiagnosisReport | null>(() =>
-    typeof window !== 'undefined' ? readStoredActiveReport() : null
-  );
+  const [activeReport, setActiveReport] = useState<DiagnosisReport | null>(null);
   const [importErrorFile, setImportErrorFile] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const reportFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -350,18 +335,6 @@ export function App() {
   const handleChangeActiveReport = useCallback(
     (next: DiagnosisReport | null) => {
       setActiveReport(next);
-      try {
-        if (next) {
-          window.localStorage.setItem(
-            LOCAL_REPORT_STORAGE_KEY,
-            JSON.stringify(next)
-          );
-        } else {
-          window.localStorage.removeItem(LOCAL_REPORT_STORAGE_KEY);
-        }
-      } catch {
-        // ignore storage quota errors
-      }
     },
     []
   );
@@ -442,6 +415,8 @@ export function App() {
     setActiveLocalDocId(null);
     setFocusedSectionIndex(null);
     setFocusedKeyword(null);
+    setActiveReport(null);
+    setImportNotice(null);
   };
 
   const statusLabel =
@@ -668,7 +643,8 @@ export function App() {
                   disabled={
                     text.length === 0 &&
                     selectedSampleId === null &&
-                    activeLocalDocId === null
+                    activeLocalDocId === null &&
+                    activeReport === null
                   }
                 >
                   <Trash2 size={15} />

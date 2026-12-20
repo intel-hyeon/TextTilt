@@ -81,7 +81,7 @@ const state: {
   findings: [],
   analyzing: false,
   draftType: 'agent_skill',
-  draftTitle: UNTITLED_BASE,
+  draftTitle: '',
   isCustomDraftTitle: false,
   draftMemo: '',
   usedUntitled: [],
@@ -278,9 +278,9 @@ function createLocalReport() {
   }
   state.draftMemo = '';
   state.isCustomDraftTitle = false;
-  state.draftTitle = getNextUntitledName();
+  state.draftTitle = '';
   state.errorMsg = '';
-  state.statusMsg = `"${report.title}" 리포트가 작성되었습니다. JSON 다운로드로 이 기기에 보관할 수 있습니다.`;
+  state.statusMsg = `"${report.title}" 리포트가 작성되었습니다. 보관하려면 JSON 다운로드를 눌러 저장하세요.`;
   renderAlerts();
   renderReportPanel();
 }
@@ -619,9 +619,6 @@ function renderReportPanel() {
   if (!host) return;
 
   const nextDefault = getNextUntitledName();
-  if (!state.isCustomDraftTitle) {
-    state.draftTitle = nextDefault;
-  }
 
   const r = state.activeReport;
   const activeReportHtml = !r
@@ -1030,6 +1027,10 @@ function bindStaticListeners() {
       state.text = '';
       state.analysis = null;
       state.findings = [];
+      state.activeReport = null;
+      state.isRenaming = false;
+      state.draftTitle = '';
+      state.draftMemo = '';
       state.errorMsg = '';
       state.statusMsg = '';
       renderAll();
